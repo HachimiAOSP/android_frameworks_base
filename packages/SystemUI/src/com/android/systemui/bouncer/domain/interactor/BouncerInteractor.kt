@@ -36,6 +36,7 @@ import com.android.systemui.authentication.shared.model.AuthenticationResult
 import com.android.systemui.bouncer.data.repository.BouncerRepository
 import com.android.systemui.bouncer.shared.logging.BouncerUiEvent
 import com.android.systemui.bouncer.shared.model.BouncerInputSide
+import com.android.systemui.bouncer.shared.model.TabletPinPosition
 import com.android.systemui.classifier.FalsingClassifier
 import com.android.systemui.classifier.domain.interactor.FalsingInteractor
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
@@ -238,6 +239,13 @@ constructor(
 
     /** X coordinate of the last recorded touch position on the lockscreen. */
     val lastRecordedLockscreenTouchPosition = repository.lastRecordedLockscreenTouchPosition
+
+    val tabletPinPosition: StateFlow<TabletPinPosition> = repository.tabletPinPosition.asStateFlow()
+
+    /** Record the gesture origin before the PIN overlay is composed. */
+    fun recordTabletPinGesture(x: Float, width: Float) {
+        repository.tabletPinPosition.value = TabletPinPosition.fromTouch(x, width)
+    }
 
     /** The scene to show when bouncer is dismissed. */
     val dismissDestination: Flow<SceneKey> =

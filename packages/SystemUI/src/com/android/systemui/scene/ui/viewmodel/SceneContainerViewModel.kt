@@ -17,6 +17,7 @@
 package com.android.systemui.scene.ui.viewmodel
 
 import android.annotation.StringRes
+import android.content.res.Resources
 import android.view.MotionEvent
 import android.view.WindowInsetsController
 import androidx.core.view.WindowInsetsCompat
@@ -72,6 +73,7 @@ import kotlinx.coroutines.launch
 class SceneContainerViewModel
 @AssistedInject
 constructor(
+    @param:ShadeDisplayAware private val resources: Resources,
     @param:ShadeDisplayAware private val systemBarUtilsState: SystemBarUtilsState,
     private val sceneInteractor: LegacySceneInteractor,
     desktopInteractor: DesktopInteractor,
@@ -260,6 +262,17 @@ constructor(
     fun onMotionEvent(event: MotionEvent) {
         powerInteractor.onUserTouch()
         falsingInteractor.onTouchEvent(event)
+        if (
+            event.actionMasked == MotionEvent.ACTION_DOWN &&
+                resources.configuration.smallestScreenWidthDp >= 600 &&
+                currentScene == Scenes.Lockscreen &&
+                Overlays.Bouncer !in sceneInteractor.currentOverlaysAsState
+        ) {
+            toBouncerTransitionViewModel.recordTabletPinGesture(
+                event.x,
+                resources.displayMetrics.widthPixels.toFloat(),
+            )
+        }
         if (
             event.actionMasked == MotionEvent.ACTION_UP ||
                 event.actionMasked == MotionEvent.ACTION_CANCEL

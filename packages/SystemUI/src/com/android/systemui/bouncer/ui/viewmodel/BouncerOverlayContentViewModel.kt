@@ -205,6 +205,8 @@ constructor(
     private val _isInputPreferredOnLeftSide = MutableStateFlow(false)
     val isInputPreferredOnLeftSide = _isInputPreferredOnLeftSide.asStateFlow()
 
+    val tabletPinPosition = bouncerInteractor.tabletPinPosition
+
     /** Whether window blur is supported. */
     val isBlurCurrentlySupported by
         windowRootViewBlurInteractor.isBlurCurrentlySupported.hydratedStateOf(

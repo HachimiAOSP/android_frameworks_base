@@ -28,6 +28,10 @@ import kotlinx.coroutines.flow.first
 class ToBouncerTransitionViewModel
 @AssistedInject
 constructor(private val bouncerInteractor: BouncerInteractor) {
+    /** Keep the initiating touch region stable throughout the bouncer transition. */
+    fun recordTabletPinGesture(x: Float, width: Float) {
+        bouncerInteractor.recordTabletPinGesture(x, width)
+    }
     /**
      * Call this method to determine if Bouncer contents should delay showing on initial transition
      * to the bouncer. We have this delay to give an opportunity for passive authentication methods
