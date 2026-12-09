@@ -21,30 +21,56 @@ import com.android.compose.animation.scene.Swipe
 import com.android.compose.animation.scene.UserAction
 import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.UserActionResult.HideOverlay
+import com.android.compose.animation.scene.UserActionResult.ReplaceByOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay.HideCurrentOverlays
 import com.android.systemui.scene.shared.model.Overlays
+import com.android.systemui.scene.shared.model.TransitionKeys
 import com.android.systemui.scene.ui.viewmodel.SceneContainerArea.TopEdgeEndHalf
 import com.android.systemui.scene.ui.viewmodel.UserActionsViewModel
+import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
+import com.android.systemui.shade.shared.model.ShadeMode
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 
 /** Models the UI state for the user actions for navigating to other scenes or overlays. */
-class NotificationsShadeOverlayActionsViewModel @AssistedInject constructor() :
-    UserActionsViewModel() {
+class NotificationsShadeOverlayActionsViewModel
+@AssistedInject
+constructor(private val shadeModeInteractor: ShadeModeInteractor) : UserActionsViewModel() {
 
     override suspend fun hydrateActions(setActions: (Map<UserAction, UserActionResult>) -> Unit) {
-        setActions(
-            mapOf(
-                Swipe.Up to HideOverlay(Overlays.NotificationsShade),
-                Back to HideOverlay(Overlays.NotificationsShade),
-                Swipe.Down(fromSource = TopEdgeEndHalf) to
-                    ShowOverlay(
-                        Overlays.QuickSettingsShade,
-                        hideCurrentOverlays = HideCurrentOverlays.Some(Overlays.NotificationsShade),
-                    ),
+        shadeModeInteractor.shadeModeFlow.collect { shadeMode ->
+            setActions(
+                buildMap {
+                    put(Swipe.Up, HideOverlay(Overlays.NotificationsShade))
+                    put(Back, HideOverlay(Overlays.NotificationsShade))
+                    put(
+                        Swipe.Down(fromSource = TopEdgeEndHalf),
+                        ShowOverlay(
+                            Overlays.QuickSettingsShade,
+                            hideCurrentOverlays =
+                                HideCurrentOverlays.Some(Overlays.NotificationsShade),
+                        ),
+                    )
+                    if (shadeMode is ShadeMode.Dual) {
+                        put(
+                            Swipe.Left,
+                            ReplaceByOverlay(
+                                Overlays.QuickSettingsShade,
+                                TransitionKeys.ShadeSwipeLeft,
+                            ),
+                        )
+                        put(
+                            Swipe.Right,
+                            ReplaceByOverlay(
+                                Overlays.QuickSettingsShade,
+                                TransitionKeys.ShadeSwipeRight,
+                            ),
+                        )
+                    }
+                }
             )
-        )
+        }
     }
 
     @AssistedFactory

@@ -21,25 +21,33 @@ import com.android.compose.animation.scene.Swipe
 import com.android.compose.animation.scene.UserAction
 import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.UserActionResult.HideOverlay
+import com.android.compose.animation.scene.UserActionResult.ReplaceByOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay.HideCurrentOverlays
 import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
 import com.android.systemui.scene.shared.model.Overlays
+import com.android.systemui.scene.shared.model.TransitionKeys
 import com.android.systemui.scene.ui.viewmodel.SceneContainerArea.BottomEdge
 import com.android.systemui.scene.ui.viewmodel.SceneContainerArea.TopEdgeStartHalf
 import com.android.systemui.scene.ui.viewmodel.UserActionsViewModel
+import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
+import com.android.systemui.shade.shared.model.ShadeMode
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 /** Models the UI state for the user actions for navigating to other scenes or overlays. */
 class QuickSettingsShadeOverlayActionsViewModel
 @AssistedInject
-constructor(private val editModeViewModel: EditModeViewModel) : UserActionsViewModel() {
+constructor(
+    private val editModeViewModel: EditModeViewModel,
+    private val shadeModeInteractor: ShadeModeInteractor,
+) : UserActionsViewModel() {
 
     override suspend fun hydrateActions(setActions: (Map<UserAction, UserActionResult>) -> Unit) {
-        editModeViewModel.isEditingFlow
-            .map { isEditing ->
+        combine(editModeViewModel.isEditingFlow, shadeModeInteractor.shadeModeFlow) {
+                isEditing,
+                shadeMode ->
                 val hideQuickSettings = HideOverlay(Overlays.QuickSettingsShade)
                 buildMap {
                     if (isEditing) {
@@ -48,6 +56,22 @@ constructor(private val editModeViewModel: EditModeViewModel) : UserActionsViewM
                     } else {
                         put(Back, hideQuickSettings)
                         put(Swipe.Up, hideQuickSettings)
+                        if (shadeMode is ShadeMode.Dual) {
+                            put(
+                                Swipe.Left,
+                                ReplaceByOverlay(
+                                    Overlays.NotificationsShade,
+                                    TransitionKeys.ShadeSwipeLeft,
+                                ),
+                            )
+                            put(
+                                Swipe.Right,
+                                ReplaceByOverlay(
+                                    Overlays.NotificationsShade,
+                                    TransitionKeys.ShadeSwipeRight,
+                                ),
+                            )
+                        }
                     }
 
                     put(

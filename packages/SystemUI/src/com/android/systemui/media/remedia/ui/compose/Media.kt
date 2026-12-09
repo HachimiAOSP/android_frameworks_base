@@ -260,12 +260,19 @@ fun ContentScope.Media(
     )
 }
 
+private val LocalMediaHeaderGestureModifier =
+    staticCompositionLocalOf<@Composable () -> Modifier> { { Modifier } }
+
 /**
  * Renders a media controls UI element.
  *
  * This composable supports a multitude of presentation styles/layouts controlled by the
  * [presentationStyle] parameter. If the card carousel can be swiped away to dismiss by the user,
  * the [onDismissed] callback will be invoked when/if that happens.
+ *
+ * [headerGestureModifier] customizes gesture handling only over metadata/header regions. It is
+ * never applied to the seek bar, so an enclosing shade can arbitrate gestures without stealing
+ * scrubbing. A factory gives each region its own modifier state.
  */
 @Composable
 fun Media(
@@ -282,6 +289,7 @@ fun Media(
     canShowMediaSettings: () -> Boolean = { true },
     contentScope: ContentScope? = null,
     cornerShape: RoundedCornerShape = RoundedCornerShape(Media.DEFAULT_CORNER_RADIUS),
+    headerGestureModifier: @Composable () -> Modifier = { Modifier },
 ) {
     val context = LocalContext.current
     val viewModel: MediaViewModel =
@@ -302,18 +310,20 @@ fun Media(
             .collect { canShow -> viewModel.updateCanShowMediaSettings(canShow) }
     }
 
-    CardCarousel(
-        viewModel = viewModel,
-        presentationStyle = presentationStyle,
-        behavior = behavior,
-        onDismissed = onDismissed,
-        modifier = modifier,
-        mediaSquishiness = mediaSquishiness,
-        expansion = expansion,
-        carouselExpansion = carouselExpansion,
-        contentScope = contentScope,
-        cornerShape = cornerShape,
-    )
+    CompositionLocalProvider(LocalMediaHeaderGestureModifier provides headerGestureModifier) {
+        CardCarousel(
+            viewModel = viewModel,
+            presentationStyle = presentationStyle,
+            behavior = behavior,
+            onDismissed = onDismissed,
+            modifier = modifier,
+            mediaSquishiness = mediaSquishiness,
+            expansion = expansion,
+            carouselExpansion = carouselExpansion,
+            contentScope = contentScope,
+            cornerShape = cornerShape,
+        )
+    }
 }
 
 /**
@@ -934,7 +944,7 @@ private fun ContentScope.CardForegroundContent(
                 }
     ) {
         // Always add the first/top row, regardless of presentation style.
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth().then(LocalMediaHeaderGestureModifier.current())) {
             // Icon.
             AppIcon(viewModel = viewModel, tintColor = colorScheme.primary, padding = 16.dp)
 
@@ -1035,14 +1045,21 @@ private fun ContentScope.CardForegroundContent(
             // Second row.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp).heightIn(min = 48.dp),
+                modifier =
+                    Modifier.then(LocalMediaHeaderGestureModifier.current())
+                        .padding(start = 16.dp, end = 16.dp)
+                        .heightIn(min = 48.dp),
             ) {
                 Metadata(
                     title = viewModel.title,
                     subtitle = viewModel.subtitle,
                     isExplicit = viewModel.isExplicit,
                     color = Color.White,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp).animateContentSize(),
+                    modifier =
+                        Modifier.weight(1f)
+                            .then(LocalMediaHeaderGestureModifier.current())
+                            .padding(end = 8.dp)
+                            .animateContentSize(),
                 )
 
                 if (viewModel.actionButtonLayout == MediaCardActionButtonLayout.WithPlayPause) {
@@ -1098,7 +1115,11 @@ private fun ContentScope.CardForegroundContent(
                     subtitle = viewModel.subtitle,
                     isExplicit = viewModel.isExplicit,
                     color = Color.White,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp).animateContentSize(),
+                    modifier =
+                        Modifier.weight(1f)
+                            .then(LocalMediaHeaderGestureModifier.current())
+                            .padding(end = 8.dp)
+                            .animateContentSize(),
                 )
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -1163,6 +1184,7 @@ private fun ContentScope.CompactCardForeground(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
+                .then(LocalMediaHeaderGestureModifier.current())
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication =
