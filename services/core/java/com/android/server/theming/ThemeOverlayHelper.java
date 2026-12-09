@@ -27,6 +27,7 @@ import android.content.om.OverlayManagerTransaction;
 import android.content.res.Resources;
 import android.os.Trace;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.Slog;
 
 import com.android.internal.R;
@@ -57,10 +58,18 @@ public class ThemeOverlayHelper {
     private static final String ANDROID_PACKAGE = "android";
 
     private static final String OVERLAY_NAME_DYNAMIC = "dynamic";
+    static final String PURE_BLACK_THEME_SETTING = "pure_black_theme";
+    private static final int PURE_BLACK_COLOR = 0xFF000000;
 
+    private final Context mContext;
     private final OverlayManagerInternal mOverlayManager;
 
     ThemeOverlayHelper() {
+        this(null);
+    }
+
+    ThemeOverlayHelper(Context context) {
+        mContext = context;
         mOverlayManager = LocalServices.getService(OverlayManagerInternal.class);
     }
 
@@ -165,7 +174,11 @@ public class ThemeOverlayHelper {
                     && checkColorMatch(res, android.R.color.system_primary_container_dark,
                     darkScheme.getMaterialScheme().getPrimaryContainer()) && checkColorMatch(res,
                     android.R.color.system_primary_container_light,
-                    lightScheme.getMaterialScheme().getPrimaryContainer());
+                    lightScheme.getMaterialScheme().getPrimaryContainer())
+
+                    && checkColorMatch(res, R.color.system_surface_dark,
+                    isPureBlackEnabled(context, userId)
+                            ? PURE_BLACK_COLOR : darkScheme.getMaterialScheme().getSurface());
 
             return result;
         } catch (Resources.NotFoundException e) {
@@ -359,10 +372,63 @@ public class ThemeOverlayHelper {
             assignColorsToOverlay(overlay, DynamicColors.getCustomColorsMapped(),
                     lightColorScheme, darkColorScheme, "custom");
 
+            if (isPureBlackEnabled(mContext, userId)) {
+                applyPureBlackDarkOverrides(overlay);
+            }
+
             return overlay;
         } finally {
             Trace.traceEnd(Trace.TRACE_TAG_SYSTEM_SERVER);
         }
+    }
+
+    private boolean isPureBlackEnabled(Context context, int userId) {
+        if (context == null) {
+            return false;
+        }
+        return Settings.Secure.getIntForUser(
+                context.getContentResolver(), PURE_BLACK_THEME_SETTING, 0, userId) != 0;
+    }
+
+    private void applyPureBlackDarkOverrides(FabricatedOverlay overlay) {
+        overlay.setResourceValue("android:color/system_background_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_surface_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_surface_dim_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_surface_container_lowest_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_surface_container_low_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF0A0A0A, null);
+        overlay.setResourceValue("android:color/system_surface_container_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF121212, null);
+        overlay.setResourceValue("android:color/system_surface_container_high_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF1B1B1B, null);
+        overlay.setResourceValue("android:color/system_surface_container_highest_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF242424, null);
+        overlay.setResourceValue("android:color/system_surface_bright_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF2A2A2A, null);
+        overlay.setResourceValue("android:color/system_under_surface_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+
+        overlay.setResourceValue("android:color/system_neutral1_900_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_neutral1_1000_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_neutral1_800_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF141414, null);
+        overlay.setResourceValue("android:color/system_neutral1_700_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF1E1E1E, null);
+
+        overlay.setResourceValue("android:color/system_neutral2_900_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_neutral2_1000_dark",
+                TYPE_INT_COLOR_ARGB8, PURE_BLACK_COLOR, null);
+        overlay.setResourceValue("android:color/system_neutral2_800_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF141414, null);
+        overlay.setResourceValue("android:color/system_neutral2_700_dark",
+                TYPE_INT_COLOR_ARGB8, 0xFF1E1E1E, null);
     }
 
     private void assignColorsToOverlay(FabricatedOverlay overlay,

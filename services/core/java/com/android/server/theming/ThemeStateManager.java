@@ -105,7 +105,7 @@ public class ThemeStateManager {
      */
     void onServicesReady() {
         if (mThemeOverlayHelper == null) {
-            mThemeOverlayHelper = new ThemeOverlayHelper();
+            mThemeOverlayHelper = new ThemeOverlayHelper(mContext);
         }
 
         mCurrentUserId = mEnvironment.getCurrentUserId();
@@ -189,6 +189,15 @@ public class ThemeStateManager {
             statePair.setDeferUpdatesOnLock(false);
         }
         statePair.applyContrast(value);
+        reevaluateSystemTheme();
+    }
+
+    void onPureBlackThemeChange(int userId) {
+        ThemeStatePair statePair = getState(userId);
+        if (statePair.areUpdatesDeferredOnLock()) {
+            statePair.setDeferUpdatesOnLock(false);
+        }
+        statePair.forceUpdate();
         reevaluateSystemTheme();
     }
 

@@ -642,6 +642,7 @@ public class ThemeManagerImpl implements ThemeManagerInternal, ThemeEventDispatc
      * Called when theme settings change.
      */
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    @Override
     public void onThemeSettingsChanged(int userId) {
         ContentResolver resolver = mContext.createContextAsUser(UserHandle.of(userId),
                 Context.CONTEXT_IGNORE_SECURITY).getContentResolver();
@@ -653,6 +654,14 @@ public class ThemeManagerImpl implements ThemeManagerInternal, ThemeEventDispatc
         mStateManager.onSeedColorChange(userId, ThemeSeeds.of(userSettings.seedColors()), true);
         mStateManager.onStyleChange(userId, userSettings.themeStyle());
         notifySettingsChange(userId, oldSettings, userSettings);
+    }
+
+    @Override
+    public void onPureBlackThemeChanged(int userId) {
+        if (!mStateManager.hasState(userId)) {
+            return;
+        }
+        mStateManager.onPureBlackThemeChange(userId);
     }
 
     /**

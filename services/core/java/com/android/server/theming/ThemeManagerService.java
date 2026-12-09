@@ -82,7 +82,7 @@ public class ThemeManagerService extends SystemService {
         mEnvironment = themeEnvironment != null ? themeEnvironment
                 : new ThemeEnvironment(context, systemPropertiesReader);
 
-        ThemeOverlayHelper overlayHelper = new ThemeOverlayHelper();
+        ThemeOverlayHelper overlayHelper = new ThemeOverlayHelper(context);
         mStateManager = themeStateManager != null ? themeStateManager : new ThemeStateManager(
                 context, mEnvironment);
         mThemeWallpaperManager = new ThemeWallpaperManager();

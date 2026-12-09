@@ -92,6 +92,13 @@ public interface ThemeEventDispatcher {
     void onThemeSettingsChanged(int userId);
 
     /**
+     * Called when the pure black dark theme toggle changes for a user.
+     *
+     * @param userId The ID of the user whose setting changed.
+     */
+    default void onPureBlackThemeChanged(int userId) {}
+
+    /**
      * Checks if the theme state for the given user is currently loaded in memory.
      *
      * @param userId The ID of the user to check.
