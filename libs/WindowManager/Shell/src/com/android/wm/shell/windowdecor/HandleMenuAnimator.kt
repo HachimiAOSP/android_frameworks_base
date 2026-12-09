@@ -90,6 +90,22 @@ class HandleMenuAnimator(
         private const val HEADER_MENU_OPEN_CLOSE_DURATION: Long = 600
     }
 
+    private var tabletMotion: TabletHandleMenuMotion? = null
+
+    private fun tabletMotion(handleView: View): TabletHandleMenuMotion? {
+        val handle = handleView as? HandleImageButton ?: return null
+        if (!handle.usesTabletMenuMotion) return null
+        return tabletMotion
+            ?: TabletHandleMenuMotion(
+                    handleMenu,
+                    handle,
+                    renderMenu = { progress, bodyProgress ->
+                        renderTabletHandleMenu(handle, progress, bodyProgress)
+                    },
+                )
+                .also { tabletMotion = it }
+    }
+
     private val animators: MutableList<Animator> = mutableListOf()
     private val argbEvaluator: ArgbEvaluator = ArgbEvaluator.getInstance()
     private var runningAnimation: AnimatorSet? = null
@@ -188,6 +204,15 @@ class HandleMenuAnimator(
      * appear.
      */
     fun animateCaptionHandleExpandToOpen(handleView: View, onEnd: (() -> Unit)? = null) {
+        tabletMotion(handleView)?.let { motion ->
+            motion.animate(expand = true) {
+                appInfoPill.post {
+                    appInfoPill.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                }
+                onEnd?.invoke()
+            }
+            return
+        }
         if (DesktopExperienceFlags.ENABLE_DRAWING_APP_HANDLE.isTrue) {
             setupHandleAnimator(handleView, true /* expand */)
         } else {
@@ -228,6 +253,10 @@ class HandleMenuAnimator(
      * @param after runs after the animation finishes.
      */
     fun animateCollapseIntoHandleClose(handleView: View, after: () -> Unit) {
+        tabletMotion(handleView)?.let { motion ->
+            motion.animate(expand = false, after = after)
+            return
+        }
         if (DesktopExperienceFlags.ENABLE_DRAWING_APP_HANDLE.isTrue) {
             setupHandleAnimator(handleView, false /* expand */)
         } else {
@@ -369,6 +398,56 @@ class HandleMenuAnimator(
                     }
                 }
         animators += showMenuAnimation
+    }
+
+    /** Uses the native bar-to-menu handoff for the joined tablet dots. */
+    private fun renderTabletHandleMenu(
+        handleView: View,
+        progress: Float,
+        bodyProgress: Float,
+    ) {
+        val density = context.resources.displayMetrics.density
+        val startingWidth = TabletHandleMenuMotion.LINE_WIDTH * density
+        val startingHeight = TabletHandleMenuMotion.LINE_HEIGHT * density
+        val widthDiff = handleMenuWidth - startingWidth
+        val targetWidth = startingWidth + widthDiff * WIDTH_SWAP_FRACTION
+        val swapScale = targetWidth / handleMenuWidth
+        val targetHeight = swapScale * appInfoPillHeight
+        val heightDelta = targetHeight - startingHeight
+        val showHandle = progress <= WIDTH_SWAP_FRACTION
+        handleView.visibility = if (showHandle) View.VISIBLE else View.INVISIBLE
+        handleMenu.alpha = if (showHandle) 0f else 1f
+        if (showHandle) {
+            val handleProgress = progress / WIDTH_SWAP_FRACTION
+            val heightIncrement = heightDelta * handleProgress
+            val widthIncrement = (targetWidth - startingWidth) * handleProgress
+            handleView.pivotY = handleView.height / 2f
+            handleView.pivotX = handleView.width / 2f
+            handleView.scaleX = (startingWidth + widthIncrement) / startingWidth
+            handleView.scaleY = (startingHeight + heightIncrement) / startingHeight
+            handleView.translationY = heightIncrement / 2
+            handleView.translationX = appInfoPill.left * handleProgress
+        } else {
+            val menuProgress = (progress - WIDTH_SWAP_FRACTION) / (1 - WIDTH_SWAP_FRACTION)
+            val currentMenuScale = swapScale + (1 - swapScale) * menuProgress
+            // Caption and menu origins are supplied by the native task/split positioning.
+            // Windowless caption views do not expose their SurfaceControl offset via
+            // getLocationOnScreen, so keep the handoff in menu-local coordinates.
+            val handoffCenterY = captionHeight / 2 - marginMenuTop + heightDelta / 2
+            val diff = handoffCenterY - (appInfoPill.top + appInfoPill.height / 2f) * swapScale
+            handleMenu.translationY = diff * (1 - menuProgress)
+            handleMenu.pivotY = 0f
+            handleMenu.pivotX = appInfoPill.left + appInfoPill.width / 2f
+            handleMenu.scaleX = currentMenuScale
+            handleMenu.scaleY = currentMenuScale
+            appInfoPill.apply {
+                elevation = menuItemElevation * progress
+                children.forEach { it.alpha = progress }
+            }
+            val actionsProgress =
+                ((bodyProgress - WIDTH_SWAP_FRACTION) / (1 - WIDTH_SWAP_FRACTION)).coerceIn(0f, 1f)
+            animateMenuPills(actionsProgress)
+        }
     }
 
     private fun setupHeaderAnimator(headerView: View, expand: Boolean) {
