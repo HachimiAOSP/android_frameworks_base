@@ -176,6 +176,7 @@ constructor(
                 modifier
                     .blur("shade-Overlay") { animatedBlurRadiusPx }
                     .container(shadeContainerState),
+            panelTopSpacing = 8.dp,
             onScrimClicked = viewModel::onScrimClicked,
             onBackgroundPlaced = { bounds, _, _ -> viewModel.onShadeOverlayBoundsChanged(bounds) },
             header = {

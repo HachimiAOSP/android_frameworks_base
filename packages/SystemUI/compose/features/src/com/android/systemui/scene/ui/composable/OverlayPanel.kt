@@ -83,6 +83,7 @@ fun ContentScope.OverlayPanel(
     addShadow: Boolean,
     onScrimClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    panelTopSpacing: Dp = 0.dp,
     onBackgroundPlaced: (bounds: Rect, topRadius: Float, bottomRadius: Float) -> Unit = { _, _, _ ->
     },
     header: @Composable () -> Unit,
@@ -98,11 +99,16 @@ fun ContentScope.OverlayPanel(
     val panelSpec = rememberPanelExpansionMotion(isFullWidth = isFullWidth)
 
     val panelMargins =
-        dimensions?.let { Modifier.padding(it.margins) }
+        dimensions?.let {
+            Modifier.padding(it.margins).thenIf(!isFullWidth) {
+                Modifier.padding(top = panelTopSpacing)
+            }
+        }
             ?: Modifier.panelContainerPadding(
                 isFullWidth,
                 alignmentOnWideScreens,
                 statusBarHeightPx,
+                panelTopSpacing,
             )
 
     Box(modifier) {
@@ -254,6 +260,7 @@ private fun Modifier.panelContainerPadding(
     isFullWidthPanel: Boolean,
     alignment: Alignment.Horizontal,
     statusBarHeightPx: Int,
+    topSpacing: Dp,
 ): Modifier {
     if (isFullWidthPanel) {
         return this
@@ -272,15 +279,16 @@ private fun Modifier.panelContainerPadding(
     val paddings = PaddingValues(start = startPadding, end = endPadding)
     val layoutDirection = LocalLayoutDirection.current
     return windowInsetsPadding(
-        WindowInsets.safeDrawing
-            .union(WindowInsets(top = statusBarHeightPx))
-            .union(
-                WindowInsets(
-                    left = paddings.calculateLeftPadding(layoutDirection),
-                    right = paddings.calculateRightPadding(layoutDirection),
+            WindowInsets.safeDrawing
+                .union(WindowInsets(top = statusBarHeightPx))
+                .union(
+                    WindowInsets(
+                        left = paddings.calculateLeftPadding(layoutDirection),
+                        right = paddings.calculateRightPadding(layoutDirection),
+                    )
                 )
-            )
-    )
+        )
+        .padding(top = topSpacing)
 }
 
 object OverlayPanel {
