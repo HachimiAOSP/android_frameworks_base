@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
+import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
 
 @Composable
@@ -40,6 +41,7 @@ fun BatteryWithEstimate(
     showEstimate: Boolean,
     modifier: Modifier = Modifier,
     showIcon: Boolean = true,
+    defaultColors: BatteryColors? = null,
 ) {
     val viewModel =
         rememberViewModel(traceName = "BatteryWithEstimate") { viewModelFactory.create() }
@@ -57,6 +59,7 @@ fun BatteryWithEstimate(
                 isDarkProvider = isDarkProvider,
                 modifier = Modifier.height(batteryHeight).align(Alignment.CenterVertically),
                 showProtection = true,
+                defaultColors = defaultColors,
             )
         }
         if (showEstimate) {

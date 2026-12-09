@@ -79,6 +79,8 @@ private fun Int.scaledLevel(): Float {
  *
  * @param showProtection If true, the frame of the battery will draw a protection path using the
  *   attribution color. The protection path is [BatteryFrame.protectionPathWidth] wide.
+ * @param defaultColors Optional themed colors for the normal state. Charging, power save, and error
+ *   states retain their own color profiles.
  */
 @Composable
 fun UnifiedBattery(
@@ -86,14 +88,21 @@ fun UnifiedBattery(
     isDarkProvider: () -> IsAreaDark,
     modifier: Modifier = Modifier,
     showProtection: Boolean = false,
+    defaultColors: BatteryColors? = null,
 ) {
     var bounds by remember { mutableStateOf(Rect()) }
 
     val colorProvider = {
-        if (isDarkProvider().isDarkTheme(bounds)) {
-            viewModel.colorProfile.dark
-        } else {
-            viewModel.colorProfile.light
+        val colors =
+            if (isDarkProvider().isDarkTheme(bounds)) {
+                viewModel.colorProfile.dark
+            } else {
+                viewModel.colorProfile.light
+            }
+        when (colors) {
+            BatteryColors.LightTheme.Default,
+            BatteryColors.DarkTheme.Default -> defaultColors ?: colors
+            else -> colors
         }
     }
 
@@ -480,7 +489,8 @@ private fun BatteryColors.needsProtection(): Boolean {
     return when (this) {
         // Only the default color doesn't need protection, all other colors need it.
         is BatteryColors.DarkTheme.Default,
-        BatteryColors.LightTheme.Default -> false
+        BatteryColors.LightTheme.Default,
+        is BatteryColors.ThemedDefault -> false
         else -> true
     }
 }
