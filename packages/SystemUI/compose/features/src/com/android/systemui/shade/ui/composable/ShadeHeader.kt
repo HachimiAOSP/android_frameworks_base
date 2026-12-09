@@ -102,6 +102,7 @@ import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.LowestZIndexContentPicker
 import com.android.compose.animation.scene.SceneTransitionLayoutState
 import com.android.compose.animation.scene.ValueKey
+import com.android.compose.animation.scene.animateContentColorAsState
 import com.android.compose.animation.scene.animateElementFloatAsState
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.compose.modifiers.thenIf
@@ -171,6 +172,10 @@ object ShadeHeader {
 
     object Values {
         val ClockScale = ValueKey("ShadeHeaderClockScale")
+        val NotificationsChipBackground = ValueKey("DualShadeNotificationsChipBackground")
+        val NotificationsChipForeground = ValueKey("DualShadeNotificationsChipForeground")
+        val QuickSettingsChipBackground = ValueKey("DualShadeQuickSettingsChipBackground")
+        val QuickSettingsChipForeground = ValueKey("DualShadeQuickSettingsChipForeground")
     }
 
     object Dimensions {
@@ -574,6 +579,27 @@ fun ContentScope.OverlayShadeHeader(
     showClock: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // Use the panel transition directly; a second color spring would lag behind the swipe.
+    val notificationsBackground by
+        animateContentColorAsState(
+            notificationsHighlight.backgroundColor,
+            ShadeHeader.Values.NotificationsChipBackground,
+        )
+    val notificationsForeground by
+        animateContentColorAsState(
+            notificationsHighlight.foregroundColor,
+            ShadeHeader.Values.NotificationsChipForeground,
+        )
+    val quickSettingsBackground by
+        animateContentColorAsState(
+            quickSettingsHighlight.backgroundColor,
+            ShadeHeader.Values.QuickSettingsChipBackground,
+        )
+    val quickSettingsForeground by
+        animateContentColorAsState(
+            quickSettingsHighlight.foregroundColor,
+            ShadeHeader.Values.QuickSettingsChipForeground,
+        )
     val layoutDirection = LocalLayoutDirection.current
     val minPadding = ShadeHeader.Dimensions.MinHorizontalPadding
     val marginStart =
@@ -602,8 +628,9 @@ fun ContentScope.OverlayShadeHeader(
         startContent = {
             Box(modifier = Modifier.layoutId(ShadeHeader.LayoutId.StartContent)) {
                 ShadeHighlightChip(
-                    backgroundColor = notificationsHighlight.backgroundColor,
+                    backgroundColor = notificationsBackground,
                     hoverBackgroundColor = notificationsHighlight.hoverBackgroundColor,
+                    animateColorChanges = false,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     onClick = viewModel::onNotificationsChipClicked,
                     clickTargetModifier =
@@ -622,13 +649,13 @@ fun ContentScope.OverlayShadeHeader(
                     if (showClock) {
                         Clock(
                             viewModel = viewModel,
-                            textColor = notificationsHighlight.foregroundColor,
+                            textColor = notificationsForeground,
                         )
                     }
                     VariableDayDate(
                         longerDateText = viewModel.clockViewModel.dateTexts.longerDateText,
                         shorterDateText = viewModel.clockViewModel.dateTexts.shorterDateText,
-                        textColor = notificationsHighlight.foregroundColor,
+                        textColor = notificationsForeground,
                     )
                 }
             }
@@ -640,8 +667,9 @@ fun ContentScope.OverlayShadeHeader(
                 modifier = Modifier.layoutId(ShadeHeader.LayoutId.EndContent),
             ) {
                 ShadeHighlightChip(
-                    backgroundColor = quickSettingsHighlight.backgroundColor,
+                    backgroundColor = quickSettingsBackground,
                     hoverBackgroundColor = quickSettingsHighlight.hoverBackgroundColor,
+                    animateColorChanges = false,
                     onClick = viewModel::onQuickSettingsChipClicked,
                     clickTargetModifier =
                         Modifier.fillMaxHeight().padding(start = minPadding, end = marginEnd),
@@ -663,16 +691,16 @@ fun ContentScope.OverlayShadeHeader(
                             viewModel.emptySystemStatusIconBlocklistInteractor,
                         useExpandedFormat = false,
                         modifier = Modifier.padding(end = paddingEnd).weight(1f, fill = false),
-                        foregroundColor = quickSettingsHighlight.foregroundColor.toArgb(),
-                        backgroundColor = quickSettingsHighlight.backgroundColor.toArgb(),
+                        foregroundColor = quickSettingsForeground.toArgb(),
+                        backgroundColor = quickSettingsBackground.toArgb(),
                     )
                     BatteryInfo(
                         viewModel = viewModel,
                         showIcon = true,
                         useExpandedFormat = false,
-                        textColor = quickSettingsHighlight.foregroundColor,
+                        textColor = quickSettingsForeground,
                         chipHighlightModel = quickSettingsHighlight,
-                        chipBackgroundColor = quickSettingsHighlight.backgroundColor,
+                        chipBackgroundColor = quickSettingsBackground,
                     )
                 }
                 if (!groupedPrivacyChip() && viewModel.isPrivacyChipVisible) {

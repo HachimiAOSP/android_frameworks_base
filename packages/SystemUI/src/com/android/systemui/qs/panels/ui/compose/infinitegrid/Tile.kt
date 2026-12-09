@@ -26,6 +26,8 @@ import android.service.quicksettings.Tile.STATE_INACTIVE
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,6 +112,10 @@ import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.qs.tunable.qsTileRevealTunableAsState
 import com.android.systemui.res.R
+import com.android.systemui.shade.ui.composable.DualShadeMotion
+import com.android.systemui.shade.ui.composable.LocalDualShadeMotion
+import com.android.systemui.shade.ui.composable.dualShadeControlGesture
+import com.android.systemui.shade.ui.composable.dualShadePress
 import kotlinx.coroutines.CoroutineScope
 import platform.test.motion.compose.values.MotionTestValueKey
 import platform.test.motion.compose.values.motionTestValues
@@ -180,7 +186,18 @@ fun ContentScope.Tile(
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val tileShape by TileDefaults.animateTileShapeAsState(uiState)
-        val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
+        val dualShadeMotion = LocalDualShadeMotion.current
+        val animatedColor by
+            animateColorAsState(
+                colors.background,
+                animationSpec =
+                    if (dualShadeMotion != null) {
+                        tween(DualShadeMotion.ToggleDuration, easing = DualShadeMotion.ToggleEasing)
+                    } else {
+                        spring()
+                    },
+                label = "QSTileBackgroundColor",
+            )
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
 
@@ -233,6 +250,8 @@ fun ContentScope.Tile(
                 hapticsViewModel = hapticsViewModel,
                 modifier =
                     modifier
+                        .dualShadePress(interactionSource)
+                        .dualShadeControlGesture()
                         .then(surfaceRevealModifier)
                         .indication(
                             interactionSource = interactionSource,
@@ -246,14 +265,16 @@ fun ContentScope.Tile(
                         )
                         .sysuiResTag("tile_expandable")
                         .fillMaxWidth()
-                        .bounceable(
-                            currentBounceableInfo.bounceable,
-                            currentBounceableInfo.previousTile,
-                            currentBounceableInfo.nextTile,
-                            orientation = Orientation.Horizontal,
-                            bounceEnd = currentBounceableInfo.bounceEnd,
-                            interactionSource = interactionSource.takeIf { bounceContainer },
-                        ),
+                        .thenIf(dualShadeMotion == null) {
+                            Modifier.bounceable(
+                                currentBounceableInfo.bounceable,
+                                currentBounceableInfo.previousTile,
+                                currentBounceableInfo.nextTile,
+                                orientation = Orientation.Horizontal,
+                                bounceEnd = currentBounceableInfo.bounceEnd,
+                                interactionSource = interactionSource.takeIf { bounceContainer },
+                            )
+                        },
             ) { expandable ->
                 // Use main click on long press for small, available dual target tiles.
                 // Open settings otherwise.
@@ -304,7 +325,7 @@ fun ContentScope.Tile(
                             coroutineScope.launch {
                                 // Bounce the content of the tile if we're not animating the
                                 // container.
-                                if (!bounceContainer) {
+                                if (!bounceContainer && dualShadeMotion == null) {
                                     currentBounceableInfo.bounceable.animateContentBounce(iconOnly)
                                 }
                             }

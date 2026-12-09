@@ -25,6 +25,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -131,6 +131,10 @@ import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.OverlayShadeHeader
 import com.android.systemui.shade.ui.composable.QuickSettingsOverlayHeader
 import com.android.systemui.shade.ui.composable.QuickSettingsOverlayPrivacyChip
+import com.android.systemui.shade.ui.composable.dualShadeControlGesture
+import com.android.systemui.shade.ui.composable.dualShadePart
+import com.android.systemui.shade.ui.composable.rememberDualShadeScrollState
+import com.android.systemui.shade.ui.composable.shadePanelSwipe
 import com.android.systemui.statusbar.notification.stack.shared.model.ShadeScrimBounds
 import com.android.systemui.statusbar.notification.stack.shared.model.ShadeScrimShape
 import com.android.systemui.statusbar.notification.stack.ui.view.NotificationScrollView
@@ -176,7 +180,12 @@ constructor(
             rememberViewModel("QuickSettingsShadeOverlayContent", key = coroutineScope) {
                 contentViewModelFactory.create(coroutineScope)
             }
-        val useBrightnessMirrorInOverlay = useBrightnessMirrorInOverlay()
+        val useBrightnessMirrorInOverlay =
+            useBrightnessMirrorInOverlay() && !contentViewModel.isDualShade
+        val scrollState =
+            rememberDualShadeScrollState(
+                key = com.android.systemui.Prefs.Key.DUAL_SHADE_QUICK_SETTINGS_SCROLL
+            )
         val quickSettingsContainerViewModel =
             rememberViewModel("QuickSettingsShadeOverlayContainer") {
                 quickSettingsContainerViewModelFactory.create(
@@ -236,6 +245,7 @@ constructor(
                 enableTransparency = contentViewModel.isTransparencyEnabled,
                 addShadow = contentViewModel.addShadow,
                 onScrimClicked = contentViewModel::onScrimClicked,
+                slidingContentElement = OverlayPanel.Elements.QuickSettingsSlidingContent,
                 panelTopSpacing = 8.dp,
                 onBackgroundPlaced = { bounds, topRadius, bottomRadius ->
                     contentViewModel.onShadeOverlayBoundsChanged(bounds)
@@ -255,7 +265,9 @@ constructor(
                             notificationsHighlight = headerViewModel.inactiveChipHighlight,
                             quickSettingsHighlight = ChipHighlightModel.Strong,
                             showClock = true,
-                            modifier = Modifier.element(QuickSettingsShade.Elements.StatusBar),
+                            modifier =
+                                Modifier.element(QuickSettingsShade.Elements.StatusBar)
+                                    .shadePanelSwipe(enabled = contentViewModel.isDualShade),
                         )
                     }
                 },
@@ -263,6 +275,7 @@ constructor(
                 QuickSettingsContainer(
                     contentViewModel = contentViewModel,
                     containerViewModel = quickSettingsContainerViewModel,
+                    scrollState = scrollState,
                 )
             }
             SnoozableHeadsUpPlaceholder(
@@ -295,6 +308,7 @@ private fun useBrightnessMirrorInOverlay(): Boolean {
 private fun ContentScope.QuickSettingsContainer(
     contentViewModel: QuickSettingsShadeOverlayContentViewModel,
     containerViewModel: QuickSettingsContainerViewModel,
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val isEditing = containerViewModel.editModeViewModel.isEditing
@@ -427,6 +441,8 @@ private fun ContentScope.QuickSettingsContainer(
                     isTransparencyEnabled = contentViewModel.isTransparencyEnabled,
                     volumeSliderViewModel = contentViewModel.volumeSliderViewModel,
                     audioDetailsViewModelFactory = contentViewModel.audioDetailsViewModelFactory,
+                    isDualShade = contentViewModel.isDualShade && !isEditing,
+                    scrollState = scrollState,
                     modifier = Modifier.sysuiResTag("quick_settings_panel"),
                 )
             }
@@ -444,6 +460,8 @@ private fun ContentScope.QuickSettingsLayout(
     isTransparencyEnabled: Boolean,
     volumeSliderViewModel: AudioStreamSliderViewModel?,
     audioDetailsViewModelFactory: AudioDetailsViewModel.Factory,
+    isDualShade: Boolean,
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -451,19 +469,18 @@ private fun ContentScope.QuickSettingsLayout(
         modifier = modifier.padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding),
     ) {
         if (ShadeDimens.IsFullWidth) {
-            QuickSettingsOverlayPrivacyChip(qsContainerViewModel.shadeHeaderViewModel)
-            VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
-            QuickSettingsOverlayHeader(
-                viewModel = qsContainerViewModel.shadeHeaderViewModel,
-                modifier = Modifier.element(QuickSettingsShade.Elements.Header),
+            QuickSettingsOverlayPrivacyChip(
+                qsContainerViewModel.shadeHeaderViewModel,
+                modifier = Modifier.dualShadePart(rank = 0f, key = "privacy"),
             )
-
             VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
         } else {
             VerticalSeparator(QuickSettingsShade.Dimensions.VerticalPadding)
             QuickSettingsOverlayPrivacyChip(
                 qsContainerViewModel.shadeHeaderViewModel,
-                modifier = Modifier.padding(bottom = QuickSettingsShade.Dimensions.ShortPadding),
+                modifier =
+                    Modifier.padding(bottom = QuickSettingsShade.Dimensions.ShortPadding)
+                        .dualShadePart(rank = 0f, key = "privacy"),
             )
         }
 
@@ -475,12 +492,24 @@ private fun ContentScope.QuickSettingsLayout(
                 Modifier.sysuiResTag("quick_settings_toolbar")
                     .element(QuickSettingsShade.Elements.Toolbar)
                     .fillMaxWidth()
-                    .requiredHeight(QuickSettingsShade.Dimensions.ToolbarHeight),
+                    .requiredHeight(QuickSettingsShade.Dimensions.ToolbarHeight)
+                    .shadePanelSwipe(enabled = isDualShade),
             viewModel = toolbarViewModel,
             isFullyVisible = { layoutState.isIdle(contentKey) },
         )
 
         VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
+
+        if (ShadeDimens.IsFullWidth) {
+            QuickSettingsOverlayHeader(
+                viewModel = qsContainerViewModel.shadeHeaderViewModel,
+                modifier =
+                    Modifier.element(QuickSettingsShade.Elements.Header)
+                        .dualShadePart(rank = 0f, key = "header")
+                        .shadePanelSwipe(enabled = isDualShade),
+            )
+            VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
+        }
 
         // Create the QsShadeComponentsViewModel only if layout mode is enabled
         val shadeComponentsViewModel =
@@ -496,22 +525,27 @@ private fun ContentScope.QuickSettingsLayout(
             buildNumberViewModelFactory = buildNumberViewModelFactory,
             showMedia = qsContainerViewModel.showMedia,
             shadeComponentsViewModel = shadeComponentsViewModel,
+            scrollState = scrollState,
             media = {
                 Media(
                     viewModelFactory = qsContainerViewModel.mediaViewModelFactory,
                     presentationStyle = MediaPresentationStyle.Compact,
                     behavior = QuickSettingsContainerViewModel.mediaUiBehavior,
                     onDismissed = qsContainerViewModel::onMediaSwipeToDismiss,
-                    modifier = Modifier,
+                    modifier =
+                        Modifier.dualShadePart(rank = 1f, key = "media").dualShadeControlGesture(),
                     location = Media.Location.QS,
+                    headerGestureModifier = { Modifier.dualShadeControlGesture() },
                 )
             },
             sliders = {
                 if (qsContainerViewModel.isBrightnessSliderVisible) {
                     Box(
-                        Modifier.systemGestureExclusionInShade(
-                            enabled = { layoutState.transitionState is TransitionState.Idle }
-                        )
+                        Modifier.dualShadePart(rank = 1f, key = "brightness")
+                            .dualShadeControlGesture()
+                            .systemGestureExclusionInShade(
+                                enabled = { layoutState.transitionState is TransitionState.Idle }
+                            )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -545,9 +579,11 @@ private fun ContentScope.QuickSettingsLayout(
 
                     VerticalSeparator(QuickSettingsShade.Dimensions.VolumeSliderExtraPadding)
                     Box(
-                        Modifier.systemGestureExclusionInShade(
-                            enabled = { layoutState.transitionState is TransitionState.Idle }
-                        )
+                        Modifier.dualShadePart(rank = 1.12f, key = "volume")
+                            .dualShadeControlGesture()
+                            .systemGestureExclusionInShade(
+                                enabled = { layoutState.transitionState is TransitionState.Idle }
+                            )
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -625,6 +661,7 @@ private fun ContentScope.QuickSettingsLayoutContent(
     buildNumberViewModelFactory: BuildNumberViewModel.Factory,
     showMedia: Boolean,
     shadeComponentsViewModel: QsShadeComponentsViewModel?,
+    scrollState: ScrollState,
     media: @Composable ColumnScope.() -> Unit,
     sliders: @Composable ColumnScope.() -> Unit,
     tiles: @Composable ColumnScope.() -> Unit,
@@ -640,6 +677,7 @@ private fun ContentScope.QuickSettingsLayoutContent(
             buildNumberViewModel = buildNumberViewModel,
             ordering = shadeComponentsViewModel.qsShadeComponents,
             showMedia = showMedia,
+            scrollState = scrollState,
             media = media,
             sliders = sliders,
             tiles = tiles,
@@ -649,6 +687,7 @@ private fun ContentScope.QuickSettingsLayoutContent(
         LegacyQuickSettingsLayoutContent(
             buildNumberViewModel = buildNumberViewModel,
             showMedia = showMedia,
+            scrollState = scrollState,
             media = media,
             sliders = sliders,
             tiles = tiles,
@@ -662,6 +701,7 @@ private fun ContentScope.QuickSettingsLayoutWithAdaptiveScrolling(
     buildNumberViewModel: BuildNumberViewModel,
     ordering: QsShadeComponentOrdering,
     showMedia: Boolean,
+    scrollState: ScrollState,
     media: @Composable ColumnScope.() -> Unit,
     sliders: @Composable ColumnScope.() -> Unit,
     tiles: @Composable ColumnScope.() -> Unit,
@@ -672,10 +712,6 @@ private fun ContentScope.QuickSettingsLayoutWithAdaptiveScrolling(
     // We limit the tiles grid height if it's not the last element to avoid pushing the following
     // components out of view.
     val limitTilesGridHeight = elements.last() != QsShadeComponent.TILES_GRID
-
-    val scrollState = rememberScrollState()
-
-    LaunchedEffectWithLifecycle(Unit) { scrollState.scrollTo(0) }
 
     // Make the column scrollable if the tiles grid's height is unlimited.
     val scrollModifier =
@@ -691,6 +727,7 @@ private fun ContentScope.QuickSettingsLayoutWithAdaptiveScrolling(
             viewModel = buildNumberViewModel,
             modifier =
                 Modifier.align(Alignment.Start)
+                    .dualShadePart(rank = 8f, key = "buildNumber")
                     .padding(start = QuickSettingsShade.Dimensions.HorizontalPadding),
         )
     }
@@ -724,15 +761,12 @@ private fun ContentScope.QuickSettingsLayoutWithAdaptiveScrolling(
 private fun ContentScope.LegacyQuickSettingsLayoutContent(
     buildNumberViewModel: BuildNumberViewModel,
     showMedia: Boolean,
+    scrollState: ScrollState,
     media: @Composable ColumnScope.() -> Unit,
     sliders: @Composable ColumnScope.() -> Unit,
     tiles: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrollState = rememberScrollState()
-
-    LaunchedEffectWithLifecycle(Unit) { scrollState.scrollTo(0) }
-
     Column(modifier = modifier.fillMaxWidth().verticalScroll(scrollState)) {
         if (showMedia) {
             media()
@@ -751,6 +785,7 @@ private fun ContentScope.LegacyQuickSettingsLayoutContent(
                 viewModel = buildNumberViewModel,
                 modifier =
                     Modifier.align(Alignment.Start)
+                        .dualShadePart(rank = 8f, key = "buildNumber")
                         .padding(start = QuickSettingsShade.Dimensions.HorizontalPadding),
             )
         }

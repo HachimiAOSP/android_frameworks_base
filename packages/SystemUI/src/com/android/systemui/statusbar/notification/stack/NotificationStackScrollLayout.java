@@ -7514,6 +7514,35 @@ public class NotificationStackScrollLayout
         }
     }
 
+    /** Update row RenderNodes without rerecording the notification stack display list. */
+    public interface DualShadeRowTransform {
+        void apply(View child, int rank);
+    }
+
+    private DualShadeRowTransform mDualShadeRowTransform;
+
+    public void setDualShadeRowTransform(@Nullable DualShadeRowTransform transform) {
+        mDualShadeRowTransform = transform;
+    }
+
+    public void updateDualShadeRowTransforms() {
+        if (mDualShadeRowTransform == null) return;
+        int rank = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child instanceof ExpandableView row) {
+                // Keep progress and rank for temporarily hidden cards during transitions so they
+                // do not skip animations when reappearing. Pinned notifications inside the expanded
+                // shade move with the list while floating heads-up notifications keep their motion.
+                boolean eligible = child.getVisibility() != GONE
+                        && (mIsExpanded || !row.isHeadsUpState())
+                        && !row.isExpandAnimationRunning()
+                        && !row.hasExpandingChild();
+                mDualShadeRowTransform.apply(child, eligible ? rank++ : -1);
+            }
+        }
+    }
+
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         boolean shouldUseClipping =

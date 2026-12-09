@@ -74,8 +74,14 @@ import com.android.systemui.scene.ui.composable.OverlayPanel
 import com.android.systemui.scene.ui.composable.ShadeDimens
 import com.android.systemui.shade.shared.flag.DualShadeFlag
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
+import com.android.systemui.shade.ui.composable.DualShadeNotificationRows
 import com.android.systemui.shade.ui.composable.OverlayShadeHeader
+import com.android.systemui.shade.ui.composable.dualShadeControlGesture
+import com.android.systemui.shade.ui.composable.dualShadePart
+import com.android.systemui.shade.ui.composable.rememberDualShadeScrollState
+import com.android.systemui.shade.ui.composable.shadePanelSwipe
 import com.android.systemui.statusbar.notification.shared.EmptyShadeInCompose
+import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout
 import com.android.systemui.statusbar.notification.stack.ui.view.NotificationScrollView
 import dagger.Lazy
 import javax.inject.Inject
@@ -164,6 +170,11 @@ constructor(
                 }
             }
         val shadeContainerState = remember { ContainerState() }
+        val scrollState =
+            rememberDualShadeScrollState(
+                shadeSession,
+                com.android.systemui.Prefs.Key.DUAL_SHADE_NOTIFICATIONS_SCROLL,
+            )
 
         OverlayPanel(
             panelElement = NotificationsShade.Elements.Panel,
@@ -176,6 +187,7 @@ constructor(
                 modifier
                     .blur("shade-Overlay") { animatedBlurRadiusPx }
                     .container(shadeContainerState),
+            slidingContentElement = OverlayPanel.Elements.NotificationsSlidingContent,
             panelTopSpacing = 8.dp,
             onScrimClicked = viewModel::onScrimClicked,
             onBackgroundPlaced = { bounds, _, _ -> viewModel.onShadeOverlayBoundsChanged(bounds) },
@@ -190,11 +202,16 @@ constructor(
                         notificationsHighlight = ChipHighlightModel.Strong,
                         quickSettingsHighlight = headerViewModel.inactiveChipHighlight,
                         showClock = !isFullWidth,
-                        modifier = Modifier.element(NotificationsShade.Elements.StatusBar),
+                        modifier =
+                            Modifier.element(NotificationsShade.Elements.StatusBar)
+                                .shadePanelSwipe(enabled = viewModel.isDualShade),
                     )
                 }
             },
         ) {
+            DualShadeNotificationRows(
+                stackScrollView.get().asView() as? NotificationStackScrollLayout
+            )
             val focusRequester = remember { FocusRequester() }
 
             LaunchedEffectWithLifecycle(focusRequester) {
@@ -215,11 +232,15 @@ constructor(
             ) {
                 if (isFullWidth) {
                     Box(
-                        Modifier.padding(
-                            start = notificationStackPadding + 16.dp,
-                            end = notificationStackPadding,
-                            top = 4.dp,
-                        )
+                        Modifier.shadePanelSwipe(
+                                enabled = viewModel.isDualShade,
+                                blockVerticalScroll = true,
+                            )
+                            .padding(
+                                start = notificationStackPadding + 16.dp,
+                                end = notificationStackPadding,
+                                top = 4.dp,
+                            )
                     ) {
                         with(lockscreenElements) {
                             LockscreenElement(
@@ -248,6 +269,7 @@ constructor(
                     stackScrollView = stackScrollView,
                     viewModel = placeholderViewModel,
                     jankMonitor = jankMonitor,
+                    contentScrollState = scrollState,
                     stackTopPadding = {
                         (shadeDimensions?.contentPaddingTop ?: notificationStackPadding).roundToPx()
                     },
@@ -276,8 +298,12 @@ constructor(
                                     presentationStyle = MediaPresentationStyle.Default,
                                     behavior = viewModel.mediaUiBehavior,
                                     onDismissed = viewModel::onMediaSwipeToDismiss,
-                                    modifier = mediaModifier,
+                                    modifier =
+                                        mediaModifier
+                                            .dualShadePart(rank = 0f, key = "media")
+                                            .dualShadeControlGesture(),
                                     location = Media.Location.SHADE,
+                                    headerGestureModifier = { Modifier.dualShadeControlGesture() },
                                 )
                             } else {
                                 Element(
@@ -288,8 +314,14 @@ constructor(
                                         viewModelFactory = viewModel.mediaViewModelFactory,
                                         presentationStyle = MediaPresentationStyle.Default,
                                         behavior = viewModel.mediaUiBehavior,
+                                        modifier =
+                                            Modifier.dualShadePart(rank = 0f, key = "media")
+                                                .dualShadeControlGesture(),
                                         onDismissed = viewModel::onMediaSwipeToDismiss,
                                         location = Media.Location.SHADE,
+                                        headerGestureModifier = {
+                                            Modifier.dualShadeControlGesture()
+                                        },
                                     )
                                 }
                             }

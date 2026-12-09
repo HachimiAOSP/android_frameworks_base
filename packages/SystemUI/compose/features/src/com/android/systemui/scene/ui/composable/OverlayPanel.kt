@@ -66,6 +66,7 @@ import com.android.systemui.res.R
 import com.android.systemui.scene.ui.composable.OverlayPanel.Colors
 import com.android.systemui.scene.ui.composable.OverlayPanel.rememberPanelExpansionMotion
 import com.android.systemui.shade.ui.ShadeColors.shadePanel
+import com.android.systemui.shade.ui.composable.DualShadeMotionContent
 import com.android.systemui.shade.ui.composable.OverlayScrim
 import com.android.systemui.shared.Flags.enableSurfaceShadow
 import kotlin.math.min
@@ -83,6 +84,7 @@ fun ContentScope.OverlayPanel(
     addShadow: Boolean,
     onScrimClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    slidingContentElement: ElementKey? = null,
     panelTopSpacing: Dp = 0.dp,
     onBackgroundPlaced: (bounds: Rect, topRadius: Float, bottomRadius: Float) -> Unit = { _, _, _ ->
     },
@@ -114,24 +116,29 @@ fun ContentScope.OverlayPanel(
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
 
-        Box(
-            modifier = Modifier.fillMaxSize().then(panelMargins),
-            contentAlignment = panelAlignment,
-        ) {
-            VerticalExpandContainer(
-                panelElement = panelElement,
-                panelSpec = panelSpec,
-                panelWidth = dimensions?.width ?: dimensionResource(R.dimen.overlay_panel_width),
-                enableTransparency = enableTransparency,
-                addShadow = addShadow,
-                onBackgroundPlaced = onBackgroundPlaced,
-                header = header.takeIf { isFullWidth },
-                content = content,
-            )
-        }
+        Box {
+            Box(
+                modifier = Modifier.fillMaxSize().then(panelMargins),
+                contentAlignment = panelAlignment,
+            ) {
+                Box(if (slidingContentElement != null) Modifier.element(slidingContentElement) else Modifier) {
+                    VerticalExpandContainer(
+                        panelElement = panelElement,
+                        panelSpec = panelSpec,
+                        panelWidth =
+                            dimensions?.width ?: dimensionResource(R.dimen.overlay_panel_width),
+                        enableTransparency = enableTransparency,
+                        addShadow = addShadow,
+                        onBackgroundPlaced = onBackgroundPlaced,
+                        header = header.takeIf { isFullWidth },
+                        content = { DualShadeMotionContent { content() } },
+                    )
+                }
+            }
 
-        if (!isFullWidth) {
-            header()
+            if (!isFullWidth) {
+                Box(Modifier.element(OverlayPanel.Elements.Header)) { header() }
+            }
         }
     }
 }
@@ -292,6 +299,12 @@ private fun Modifier.panelContainerPadding(
 }
 
 object OverlayPanel {
+    object Elements {
+        val NotificationsSlidingContent = ElementKey("NotificationsShadeSlidingContent")
+        val QuickSettingsSlidingContent = ElementKey("QuickSettingsShadeSlidingContent")
+        val Header = ElementKey("DualShadeHeader")
+    }
+
     object Colors {
         @Composable
         @ReadOnlyComposable
