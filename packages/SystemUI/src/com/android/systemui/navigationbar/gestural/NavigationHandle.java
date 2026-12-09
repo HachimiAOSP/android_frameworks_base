@@ -19,11 +19,18 @@ package com.android.systemui.navigationbar.gestural;
 import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
 import android.annotation.ColorInt;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.Resources;
+import android.database.ContentObserver;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
 import android.view.ContextThemeWrapper;
@@ -45,8 +52,12 @@ public class NavigationHandle extends View implements ButtonInterface {
     private final float mAdditionalWidthForAnimation;
     private final float mAdditionalHeightForAnimation;
     private final float mShrinkWidthForAnimation;
+    private static final String NAVIGATION_BAR_HINT = "navigation_bar_hint";
+
     private boolean mRequiresInvalidate;
     private boolean mShrink;
+    private boolean mHintEnabled = true;
+    private ContentObserver mHintObserver;
 
     private ObjectAnimator mPulseAnimator = null;
     private float mPulseAnimationProgress;
@@ -88,6 +99,40 @@ public class NavigationHandle extends View implements ButtonInterface {
         mDarkColor = Utils.getColorAttrDefaultColor(darkContext, R.attr.homeHandleColor);
         mPaint.setAntiAlias(true);
         setFocusable(false);
+        updateHintEnabled();
+    }
+
+    private void updateHintEnabled() {
+        mHintEnabled = Settings.Secure.getIntForUser(
+                getContext().getContentResolver(),
+                NAVIGATION_BAR_HINT, 1, UserHandle.USER_CURRENT) != 0;
+        invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (mHintObserver == null) {
+            mHintObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    updateHintEnabled();
+                }
+            };
+        }
+        ContentResolver resolver = getContext().getContentResolver();
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(NAVIGATION_BAR_HINT),
+                false, mHintObserver, UserHandle.USER_ALL);
+        updateHintEnabled();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (mHintObserver != null) {
+            getContext().getContentResolver().unregisterContentObserver(mHintObserver);
+        }
     }
 
     @Override
@@ -102,6 +147,9 @@ public class NavigationHandle extends View implements ButtonInterface {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (!mHintEnabled) {
+            return;
+        }
 
         // Draw that bar
         int navHeight = getHeight();
