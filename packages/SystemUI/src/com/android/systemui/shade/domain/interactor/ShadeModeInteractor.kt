@@ -125,13 +125,9 @@ constructor(
     override val isFullWidthShade: Boolean
         get() {
             return if (DualShadeFlag.isEnabled) {
-                if (isDualShadeEnabled) {
-                    // Dual Shade should be shown
-                    shadeConfigRepository.isFullWidthShade
-                } else {
-                    // Single shade should be shown
-                    true
-                }
+                // The setting controls independent panels, not large-screen adaptation.
+                // Wide screens retain the combined two-column shade and lockscreen when off.
+                shadeConfigRepository.isFullWidthShade
             } else {
                 !shadeConfigRepository.legacyUseSplitShade
             }
@@ -144,10 +140,10 @@ constructor(
 
     override val shadeMode: ShadeMode
         get() {
-            return if (DualShadeFlag.isEnabled) {
-                if (isDualShadeEnabled) ShadeMode.Dual else ShadeMode.Single
-            } else {
-                if (isFullWidthShade) ShadeMode.Single else ShadeMode.Split
+            return when {
+                DualShadeFlag.isEnabled && isDualShadeEnabled -> ShadeMode.Dual
+                isFullWidthShade -> ShadeMode.Single
+                else -> ShadeMode.Split
             }
         }
 
