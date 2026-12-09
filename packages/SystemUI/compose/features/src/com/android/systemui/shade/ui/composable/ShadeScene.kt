@@ -59,9 +59,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -819,6 +821,15 @@ private fun ContentScope.SplitShade(
         }
 
     val notificationStackPadding = dimensionResource(id = R.dimen.notification_side_paddings_split)
+    val qsTopPadding =
+        if (
+            LocalConfiguration.current.smallestScreenWidthDp >= 600 &&
+                booleanResource(R.bool.config_use_large_screen_shade_header)
+        ) {
+            dimensionResource(R.dimen.qs_panel_padding_top)
+        } else {
+            0.dp
+        }
     val navBarBottomHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val qsDimensions = if (Flags.unifiedShadeDimensions()) ShadeDimens.QuickSettings else null
@@ -947,6 +958,7 @@ private fun ContentScope.SplitShade(
                                             QuickSettingsContent(
                                                 qsContainerViewModel,
                                                 mediaInRow = false,
+                                                modifier = Modifier.padding(top = qsTopPadding),
                                                 mediaSquishiness =
                                                     if (TileRevealFlag.isEnabledInSingleShade) {
                                                         { 1f }
