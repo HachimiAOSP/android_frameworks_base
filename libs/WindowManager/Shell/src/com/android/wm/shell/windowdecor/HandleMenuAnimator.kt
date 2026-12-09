@@ -406,7 +406,7 @@ class HandleMenuAnimator(
         progress: Float,
         bodyProgress: Float,
     ) {
-        val density = context.resources.displayMetrics.density
+        val density = handleMenu.resources.displayMetrics.density
         val startingWidth = TabletHandleMenuMotion.LINE_WIDTH * density
         val startingHeight = TabletHandleMenuMotion.LINE_HEIGHT * density
         val widthDiff = handleMenuWidth - startingWidth
