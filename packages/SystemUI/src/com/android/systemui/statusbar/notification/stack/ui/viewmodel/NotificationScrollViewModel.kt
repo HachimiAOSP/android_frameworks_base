@@ -22,6 +22,7 @@ package com.android.systemui.statusbar.notification.stack.ui.viewmodel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.os.SystemProperties
 import com.android.compose.animation.scene.ContentKey
 import com.android.compose.animation.scene.ObservableTransitionState
 import com.android.compose.animation.scene.ObservableTransitionState.Idle
@@ -282,6 +283,34 @@ constructor(
      */
     val isFullWidthShade: Flow<Boolean> = shadeModeInteractor.isFullWidthShadeFlow
 
+    private val floatingTabletShade =
+        if ("tablet" in SystemProperties.get("ro.build.characteristics").split(',')) {
+            combine(shadeModeInteractor.shadeModeFlow, isFullWidthShade) { mode, fullWidth ->
+                mode == ShadeMode.Dual && !fullWidth
+            }.distinctUntilChanged()
+        } else {
+            flowOf(false)
+        }
+
+    private val switchingTabletPanels =
+        combine(floatingTabletShade, sceneInteractor.transitionStateFlow) { floating, state ->
+            floating && state.isTransitioningBetween(
+                Overlays.NotificationsShade,
+                Overlays.QuickSettingsShade,
+            )
+        }.distinctUntilChanged()
+
+    val alignToNotificationPanel =
+        combine(floatingTabletShade, sceneInteractor.transitionStateFlow) { floating, state ->
+            floating && when (state) {
+                is Idle -> Overlays.NotificationsShade in state.currentOverlays
+                is Transition -> state.isTransitioningBetween(
+                    Overlays.NotificationsShade,
+                    Overlays.QuickSettingsShade,
+                )
+            }
+        }.distinctUntilChanged()
+
     /**
      * Whether NSSL should use accordion expansion during the shade expansion gesture.
      *
@@ -344,7 +373,10 @@ constructor(
             shadeModeInteractor.shadeModeFlow
                 .flatMapLatest { shadeMode ->
                     when (shadeMode) {
-                        ShadeMode.Dual -> shadeInteractor.qsExpansionFlow
+                        ShadeMode.Dual ->
+                            combine(shadeInteractor.qsExpansionFlow, switchingTabletPanels) {
+                                expansion, switching -> if (switching) 0f else expansion
+                            }
                         else -> flowOf(0f)
                     }
                 }
@@ -454,8 +486,9 @@ constructor(
             .flatMapLatestConflated { shadeMode ->
                 when (shadeMode) {
                     is ShadeMode.Dual ->
-                        sceneInteractor.transitionStateFlow.map { transition ->
-                            if (transition.isTransitioning(to = Overlays.NotificationsShade)) {
+                        combine(sceneInteractor.transitionStateFlow, floatingTabletShade) {
+                            transition, floating ->
+                            if (shouldUnclipNotifications(transition, floating)) {
                                 setOf(
                                     NotificationShadeChildType.NotificationRow,
                                     NotificationShadeChildType.Shelf,
@@ -470,6 +503,10 @@ constructor(
             }
             .distinctUntilChanged()
 
+    private fun shouldUnclipNotifications(state: ObservableTransitionState, floating: Boolean) =
+        state.isTransitioning(to = Overlays.NotificationsShade) &&
+            !(floating && state.isTransitioning(from = Overlays.QuickSettingsShade))
+
     val allowScrimClipping: Flow<Boolean> =
         shadeModeInteractor.shadeModeFlow
             .flatMapLatestConflated { shadeMode ->
@@ -481,8 +518,9 @@ constructor(
                         } else {
                             // Don't clip notifications while we are opening the DualShade panel to
                             // enable the shared element transition.
-                            sceneInteractor.transitionStateFlow.map { transition ->
-                                !transition.isTransitioning(to = Overlays.NotificationsShade)
+                            combine(sceneInteractor.transitionStateFlow, floatingTabletShade) {
+                                transition, floating ->
+                                !shouldUnclipNotifications(transition, floating)
                             }
                         }
 

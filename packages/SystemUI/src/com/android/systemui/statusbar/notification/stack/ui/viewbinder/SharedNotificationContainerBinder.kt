@@ -123,6 +123,12 @@ constructor(
             }
         }
 
+        var baseTranslationX = 0f
+        var panelTranslationX = 0f
+        val updateTranslationX = {
+            controller.translationX = baseTranslationX + panelTranslationX
+        }
+
         val viewState = ViewStateAccessor(alpha = { controller.getAlpha() })
 
         /*
@@ -205,7 +211,12 @@ constructor(
                         }
                     }
 
-                    launch { viewModel.translationX.collect { x -> controller.translationX = x } }
+                    launch {
+                        viewModel.translationX.collect { x ->
+                            baseTranslationX = x
+                            updateTranslationX()
+                        }
+                    }
 
                     launch {
                         viewModel.keyguardAlpha(viewState, this).collect {
@@ -248,7 +259,10 @@ constructor(
             }
 
         if (SceneContainerFlag.isEnabled) {
-            disposables += notificationScrollViewBinder.bindWhileAttached()
+            disposables += notificationScrollViewBinder.bindWhileAttached { offset ->
+                panelTranslationX = offset
+                updateTranslationX()
+            }
             disposables += buildDisposableHandle {
                 register(
                     viewModel.containerScale.observe { drawScale ->

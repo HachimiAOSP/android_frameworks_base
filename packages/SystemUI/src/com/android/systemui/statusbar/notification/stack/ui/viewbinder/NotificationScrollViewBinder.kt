@@ -17,6 +17,7 @@
 package com.android.systemui.statusbar.notification.stack.ui.viewbinder
 
 import android.util.Log
+import android.view.View
 import com.android.app.tracing.coroutines.flow.collectLatestTraced
 import com.android.app.tracing.coroutines.flow.collectTraced
 import com.android.app.tracing.coroutines.launchTraced as launch
@@ -41,6 +42,7 @@ import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 
@@ -57,22 +59,25 @@ constructor(
 
     private val viewLeftOffset = MutableStateFlow(0).dumpValue("viewLeftOffset")
 
+    private val viewWidth = MutableStateFlow(0)
+
     private fun updateViewPosition() {
         val trueView = view.asView()
         if (trueView.top != 0) {
             Log.w("NSSL", "Expected $trueView to have top==0")
         }
         viewLeftOffset.value = trueView.left
+        viewWidth.value = trueView.width
     }
 
-    fun bindWhileAttached(): DisposableHandle {
+    fun bindWhileAttached(onPanelOffset: (Float) -> Unit = {}): DisposableHandle {
         if (SceneContainerFlag.isUnexpectedlyInLegacyMode()) {
             return DisposableHandle {}
         }
-        return view.asView().repeatWhenAttached(androidUiDispatcher) { bind() }
+        return view.asView().repeatWhenAttached(androidUiDispatcher) { bind(onPanelOffset) }
     }
 
-    private suspend fun bind(): Nothing =
+    private suspend fun bind(onPanelOffset: (Float) -> Unit): Nothing =
         view.asView().viewModel(
             traceName = "NotificationScrollViewBinder",
             minWindowLifecycleState = WindowLifecycleState.ATTACHED,
@@ -84,12 +89,41 @@ constructor(
             }
 
             launch {
-                viewModel
-                    .notificationScrimShape(
+                val shapeFlow =
+                    viewModel.notificationScrimShape(
                         cornerRadius = viewModel.scrimClippingRadius,
                         viewLeftOffset = viewLeftOffset,
                     )
-                    .collectTraced { view.setClippingShape(it) }
+                val location = IntArray(2)
+                var offset = 0f
+                try {
+                    combine(shapeFlow, viewModel.alignToNotificationPanel, viewWidth) {
+                        shape, align, width ->
+                        val parent = view.asView().parent as? View
+                        if (!align || shape == null || width <= 0 || parent == null) {
+                            if (offset != 0f) onPanelOffset(0f)
+                            offset = 0f
+                            shape
+                        } else {
+                            // The shape already excludes view.left. Use the parent origin so the
+                            // previous animation frame's translation never feeds back into layout.
+                            parent.getLocationInWindow(location)
+                            val bounds = shape.bounds
+                            val shift = (bounds.left + bounds.right - width) / 2f
+                            offset = shift - location[0] + parent.scrollX
+                            onPanelOffset(offset)
+                            shape.copy(
+                                bounds =
+                                    bounds.copy(
+                                        left = bounds.left - shift,
+                                        right = bounds.right - shift,
+                                    )
+                            )
+                        }
+                    }.collectTraced { view.setClippingShape(it) }
+                } finally {
+                    if (offset != 0f) onPanelOffset(0f)
+                }
             }
 
             launch { viewModel.shelfWidthFraction.collectTraced { view.setShelfWidthFraction(it) } }
