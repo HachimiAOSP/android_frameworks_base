@@ -42,6 +42,8 @@ java_library {
         export_proguard_flags_files: true,
     },
 
+    // Prebuilt plugins need JVM default methods as well as Kotlin DefaultImpls.
+    kotlincflags: ["-Xjvm-default=all-compatibility"],
     plugins: ["PluginAnnotationProcessor"],
     static_kotlin_stdlib: false,
 

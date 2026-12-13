@@ -15,9 +15,7 @@ package com.android.systemui.plugins.keyguard.ui.clocks
 
 import android.graphics.drawable.Drawable
 
-data class ClockPickerConfig
-@JvmOverloads
-constructor(
+data class ClockPickerConfig(
     val id: String,
 
     /** Localized name of the clock */
@@ -40,7 +38,19 @@ constructor(
 
     /** True if the clock is available to be selected in the picker */
     val isAvailable: Boolean = true,
-)
+) {
+    // Older Kotlin callers pass a default-argument mask for the seven-parameter constructor.
+    @JvmOverloads
+    constructor(
+        id: String,
+        name: String,
+        description: String,
+        thumbnail: Drawable,
+        isReactiveToTone: Boolean = true,
+        axes: List<ClockFontAxis> = listOf(),
+        presetConfig: AxisPresetConfig? = null,
+    ) : this(id, name, description, thumbnail, isReactiveToTone, axes, presetConfig, true)
+}
 
 data class AxisPresetConfig(
     /** Groups of Presets. Each group can be used together in a single control. */

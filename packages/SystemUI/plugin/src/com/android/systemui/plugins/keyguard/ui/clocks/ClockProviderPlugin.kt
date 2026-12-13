@@ -47,7 +47,10 @@ interface ClockProvider {
         bgExecutor: Executor,
         buffers: ClockMessageBuffers?,
         eventListener: ClockProviderEventListener,
-    )
+    ) = initialize(buffers)
+
+    /** Entry point implemented by clock plugins built before availability callbacks. */
+    fun initialize(buffers: ClockMessageBuffers?) {}
 
     @ProtectedReturn("return new ArrayList<ClockMetadata>();")
     /** Returns metadata for all clocks this provider knows about */
@@ -55,7 +58,12 @@ interface ClockProvider {
 
     @ProtectedReturn("return null;")
     /** Initializes and returns the target clock design */
-    fun createClock(ctx: Context, settings: ClockSettings, assets: ClockAssets?): ClockController?
+    fun createClock(ctx: Context, settings: ClockSettings, assets: ClockAssets?): ClockController? =
+        createClock(ctx, settings)
+
+    /** Entry point for providers that supply their own assets. */
+    @ProtectedReturn("return null;")
+    fun createClock(ctx: Context, settings: ClockSettings): ClockController? = null
 
     @ProtectedReturn("return new ClockPickerConfig(\"\", \"\", \"\", null);")
     /** Settings configuration parameters for the clock */

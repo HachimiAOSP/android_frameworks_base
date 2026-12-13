@@ -70,6 +70,10 @@ object LockscreenElementKeys {
             nestedInContents = nestedInLockscreen,
         )
 
+    // The bundled weather clock uses the original large-clock picker accessor.
+    val ContentPicker
+        get() = LargeClockContentPicker
+
     val SmallClockContentPicker =
         DefaultElementContentPicker(
             contents =
