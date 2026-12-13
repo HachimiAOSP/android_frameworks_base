@@ -17,7 +17,6 @@
 package com.android.systemui.statusbar.notification.stack.ui.viewbinder
 
 import android.util.Log
-import android.view.View
 import com.android.app.tracing.coroutines.flow.collectLatestTraced
 import com.android.app.tracing.coroutines.flow.collectTraced
 import com.android.app.tracing.coroutines.launchTraced as launch
@@ -70,14 +69,14 @@ constructor(
         viewWidth.value = trueView.width
     }
 
-    fun bindWhileAttached(onPanelOffset: (Float) -> Unit = {}): DisposableHandle {
+    fun bindWhileAttached(): DisposableHandle {
         if (SceneContainerFlag.isUnexpectedlyInLegacyMode()) {
             return DisposableHandle {}
         }
-        return view.asView().repeatWhenAttached(androidUiDispatcher) { bind(onPanelOffset) }
+        return view.asView().repeatWhenAttached(androidUiDispatcher) { bind() }
     }
 
-    private suspend fun bind(onPanelOffset: (Float) -> Unit): Nothing =
+    private suspend fun bind(): Nothing =
         view.asView().viewModel(
             traceName = "NotificationScrollViewBinder",
             minWindowLifecycleState = WindowLifecycleState.ATTACHED,
@@ -94,36 +93,20 @@ constructor(
                         cornerRadius = viewModel.scrimClippingRadius,
                         viewLeftOffset = viewLeftOffset,
                     )
-                val location = IntArray(2)
-                var offset = 0f
-                try {
-                    combine(shapeFlow, viewModel.alignToNotificationPanel, viewWidth) {
-                        shape, align, width ->
-                        val parent = view.asView().parent as? View
-                        if (!align || shape == null || width <= 0 || parent == null) {
-                            if (offset != 0f) onPanelOffset(0f)
-                            offset = 0f
-                            shape
-                        } else {
-                            // The shape already excludes view.left. Use the parent origin so the
-                            // previous animation frame's translation never feeds back into layout.
-                            parent.getLocationInWindow(location)
-                            val bounds = shape.bounds
-                            val shift = (bounds.left + bounds.right - width) / 2f
-                            offset = shift - location[0] + parent.scrollX
-                            onPanelOffset(offset)
-                            shape.copy(
-                                bounds =
-                                    bounds.copy(
-                                        left = bounds.left - shift,
-                                        right = bounds.right - shift,
-                                    )
-                            )
-                        }
-                    }.collectTraced { view.setClippingShape(it) }
-                } finally {
-                    if (offset != 0f) onPanelOffset(0f)
-                }
+                combine(shapeFlow, viewModel.alignToNotificationPanel, viewWidth) {
+                    shape, align, width ->
+                    if (!align || shape == null || width <= 0) {
+                        shape
+                    } else {
+                        // The stack follows the panel. Clip in its local coordinates only once.
+                        val bounds = shape.bounds
+                        val shift = (bounds.left + bounds.right - width) / 2f
+                        shape.copy(
+                            bounds =
+                                bounds.copy(left = bounds.left - shift, right = bounds.right - shift)
+                        )
+                    }
+                }.collectTraced { view.setClippingShape(it) }
             }
 
             launch { viewModel.shelfWidthFraction.collectTraced { view.setShelfWidthFraction(it) } }

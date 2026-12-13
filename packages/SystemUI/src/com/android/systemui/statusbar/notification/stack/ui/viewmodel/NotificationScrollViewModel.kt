@@ -22,7 +22,6 @@ package com.android.systemui.statusbar.notification.stack.ui.viewmodel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
-import android.os.SystemProperties
 import com.android.compose.animation.scene.ContentKey
 import com.android.compose.animation.scene.ObservableTransitionState
 import com.android.compose.animation.scene.ObservableTransitionState.Idle
@@ -283,17 +282,13 @@ constructor(
      */
     val isFullWidthShade: Flow<Boolean> = shadeModeInteractor.isFullWidthShadeFlow
 
-    private val floatingTabletShade =
-        if ("tablet" in SystemProperties.get("ro.build.characteristics").split(',')) {
-            combine(shadeModeInteractor.shadeModeFlow, isFullWidthShade) { mode, fullWidth ->
-                mode == ShadeMode.Dual && !fullWidth
-            }.distinctUntilChanged()
-        } else {
-            flowOf(false)
-        }
+    private val floatingDualShade =
+        combine(shadeModeInteractor.shadeModeFlow, isFullWidthShade) { mode, fullWidth ->
+            mode == ShadeMode.Dual && !fullWidth
+        }.distinctUntilChanged()
 
-    private val switchingTabletPanels =
-        combine(floatingTabletShade, sceneInteractor.transitionStateFlow) { floating, state ->
+    private val switchingFloatingPanels =
+        combine(floatingDualShade, sceneInteractor.transitionStateFlow) { floating, state ->
             floating && state.isTransitioningBetween(
                 Overlays.NotificationsShade,
                 Overlays.QuickSettingsShade,
@@ -301,7 +296,7 @@ constructor(
         }.distinctUntilChanged()
 
     val alignToNotificationPanel =
-        combine(floatingTabletShade, sceneInteractor.transitionStateFlow) { floating, state ->
+        combine(floatingDualShade, sceneInteractor.transitionStateFlow) { floating, state ->
             floating && when (state) {
                 is Idle -> Overlays.NotificationsShade in state.currentOverlays
                 is Transition -> state.isTransitioningBetween(
@@ -374,7 +369,7 @@ constructor(
                 .flatMapLatest { shadeMode ->
                     when (shadeMode) {
                         ShadeMode.Dual ->
-                            combine(shadeInteractor.qsExpansionFlow, switchingTabletPanels) {
+                            combine(shadeInteractor.qsExpansionFlow, switchingFloatingPanels) {
                                 expansion, switching -> if (switching) 0f else expansion
                             }
                         else -> flowOf(0f)
@@ -486,7 +481,7 @@ constructor(
             .flatMapLatestConflated { shadeMode ->
                 when (shadeMode) {
                     is ShadeMode.Dual ->
-                        combine(sceneInteractor.transitionStateFlow, floatingTabletShade) {
+                        combine(sceneInteractor.transitionStateFlow, floatingDualShade) {
                             transition, floating ->
                             if (shouldUnclipNotifications(transition, floating)) {
                                 setOf(
@@ -518,7 +513,7 @@ constructor(
                         } else {
                             // Don't clip notifications while we are opening the DualShade panel to
                             // enable the shared element transition.
-                            combine(sceneInteractor.transitionStateFlow, floatingTabletShade) {
+                            combine(sceneInteractor.transitionStateFlow, floatingDualShade) {
                                 transition, floating ->
                                 !shouldUnclipNotifications(transition, floating)
                             }

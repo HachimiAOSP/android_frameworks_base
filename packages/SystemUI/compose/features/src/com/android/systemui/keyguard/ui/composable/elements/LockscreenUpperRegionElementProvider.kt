@@ -471,8 +471,11 @@ constructor(
         ) {
             TwoColumn(modifier) {
                 StartColumn(modifier = Modifier.padding(top = notificationColumnTopPadding())) {
-                    MediaCarousel(Modifier.align(Alignment.Start))
-                    Notifications(aodAlignment = Alignment.TopStart)
+                    MediaCarousel(Modifier.align(Alignment.CenterHorizontally))
+                    Notifications(
+                        aodAlignment = Alignment.TopStart,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
                 EndColumn(useLargeClockPadding = true) { LockscreenElement(Region.Clock.Large) }
             }
@@ -484,8 +487,11 @@ constructor(
         ) {
             TwoColumn(modifier) {
                 StartColumn(modifier = Modifier.padding(top = notificationColumnTopPadding())) {
-                    MediaCarousel(Modifier.align(Alignment.Start))
-                    Notifications(aodAlignment = Alignment.TopStart)
+                    MediaCarousel(Modifier.align(Alignment.CenterHorizontally))
+                    Notifications(
+                        aodAlignment = Alignment.TopStart,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
                 EndColumn { LockscreenElement(Region.Clock.Small) }
             }
@@ -510,8 +516,11 @@ constructor(
             TwoColumn(modifier) {
                 StartColumn(useLargeClockPadding = true) { LockscreenElement(Region.Clock.Large) }
                 EndColumn(modifier = Modifier.padding(top = notificationColumnTopPadding())) {
-                    MediaCarousel(Modifier.align(Alignment.End))
-                    Notifications(aodAlignment = Alignment.TopEnd)
+                    MediaCarousel(Modifier.align(Alignment.CenterHorizontally))
+                    Notifications(
+                        aodAlignment = Alignment.TopEnd,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
             }
         }
@@ -538,8 +547,11 @@ constructor(
             TwoColumn(modifier) {
                 StartColumn { LockscreenElement(Region.Clock.Small) }
                 EndColumn(modifier = Modifier.padding(top = notificationColumnTopPadding())) {
-                    MediaCarousel(Modifier.align(Alignment.End))
-                    Notifications(aodAlignment = Alignment.TopEnd)
+                    MediaCarousel(Modifier.align(Alignment.CenterHorizontally))
+                    Notifications(
+                        aodAlignment = Alignment.TopEnd,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
             }
         }

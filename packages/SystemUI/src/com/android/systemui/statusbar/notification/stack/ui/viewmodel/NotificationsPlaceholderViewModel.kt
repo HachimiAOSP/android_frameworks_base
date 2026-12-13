@@ -231,6 +231,19 @@ constructor(
         placeholderStateStorage.resetStackScale(contentKey)
     }
 
+    val alignStackToPlaceholder: Boolean
+        get() = shadeModeInteractor.shadeMode == ShadeMode.Dual && !shadeModeInteractor.isFullWidthShade
+
+    fun setStackCenterX(center: Float) {
+        placeholderStateStorage.stackCenterX[contentKey] = center
+    }
+
+    fun resetStackCenterX() {
+        if (placeholderStateStorage.stackCenterX.value != null) {
+            placeholderStateStorage.stackCenterX.remove(contentKey)
+        }
+    }
+
     @Deprecated(
         "Remove once unified_shade_dimensions is enabled by default",
         ReplaceWith("ShadeDimens.Notifications.horizontalAlignment"),

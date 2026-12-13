@@ -259,10 +259,23 @@ constructor(
             }
 
         if (SceneContainerFlag.isEnabled) {
-            disposables += notificationScrollViewBinder.bindWhileAttached { offset ->
-                panelTranslationX = offset
+            disposables += notificationScrollViewBinder.bindWhileAttached()
+            val stack = controller.view
+            val origin = IntArray(2)
+            fun alignStack(center: Float?) {
+                if (center == null && panelTranslationX == 0f) return
+                // Use the parent origin so the previous frame's translation cannot feed back.
+                panelTranslationX =
+                    if (center != null && stack.width > 0) {
+                        view.getLocationInWindow(origin)
+                        center - origin[0] + view.scrollX - stack.left - stack.width / 2f
+                    } else {
+                        0f
+                    }
                 updateTranslationX()
             }
+            disposables += viewModel.stackCenterX.observe { alignStack(it) }
+            disposables += stack.onLayoutChanged { alignStack(viewModel.stackCenterX.value) }
             disposables += buildDisposableHandle {
                 register(
                     viewModel.containerScale.observe { drawScale ->

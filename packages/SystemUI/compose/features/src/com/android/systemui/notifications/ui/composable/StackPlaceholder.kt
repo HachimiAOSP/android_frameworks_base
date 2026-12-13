@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -84,10 +85,17 @@ internal fun ContentScope.StackPlaceholder(
                             " bounds=${coordinates.boundsInWindow()}"
                     }
                     viewModel.setStackScrollTop(positionInWindow.y, stackTopPaddingPx)
+                    if (viewModel.alignStackToPlaceholder) {
+                        val center = Offset(coordinates.size.width / 2f, 0f)
+                        viewModel.setStackCenterX(coordinates.localToWindow(center).x)
+                    } else {
+                        viewModel.resetStackCenterX()
+                    }
                 }
                 .onUnplaced {
                     debugLog(viewModel) { "$tag.STACK onUnplaced" }
                     viewModel.resetStackScrollTop()
+                    viewModel.resetStackCenterX()
                     viewModel.resetStackAlpha()
                     viewModel.resetStackScale()
                 }

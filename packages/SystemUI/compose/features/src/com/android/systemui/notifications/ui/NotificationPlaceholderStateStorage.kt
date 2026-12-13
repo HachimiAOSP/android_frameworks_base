@@ -136,6 +136,10 @@ constructor(
         stackScale.remove(contentKey)
     }
 
+    /** Window-space center of the highest visible wide dual-shade stack. */
+    val stackCenterX: SynchronouslyObservableStateMap<ContentKey, Float, Float?> =
+        SynchronouslyObservableStateMap { stackPicker.pickValueFrom(it) }
+
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("stackScrollTop: $stackScrollTop")
         pw.println("stackBounds: $stackBounds")
@@ -143,6 +147,7 @@ constructor(
         pw.println("shadeMediaBounds: $shadeMediaBounds")
         pw.println("stackAlpha: $stackAlpha")
         pw.println("stackScale: $stackScale")
+        pw.println("stackCenterX: $stackCenterX")
     }
 }
 

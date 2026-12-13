@@ -912,6 +912,8 @@ constructor(
             SynchronouslyObservableState(Scale.Unspecified)
         }
 
+    val stackCenterX: ObservableState<Float?> = notificationPlaceholderStateStorage.stackCenterX
+
     /**
      * Returns a flow of the expected alpha while running a LOCKSCREEN<->GLANCEABLE_HUB or
      * DREAMING<->GLANCEABLE_HUB transition or idle on the hub.
