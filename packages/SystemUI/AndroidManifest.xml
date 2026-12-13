@@ -695,7 +695,7 @@
         <activity android:name=".tuner.StatusBarTunerActivity"
                   android:enabled="true"
                   android:icon="@drawable/tuner"
-                  android:theme="@style/TunerSettings"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
                   android:label="@string/status_bar"
                   android:process=":tuner"
                   android:exported="true">
