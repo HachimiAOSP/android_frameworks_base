@@ -1,6 +1,7 @@
 package com.android.systemui.scene.ui.composable
 
 import android.content.res.Resources
+import android.view.View
 import com.android.compose.animation.scene.DefaultInterruptionHandler
 import com.android.compose.animation.scene.Edge
 import com.android.compose.animation.scene.SceneTransitions
@@ -88,6 +89,7 @@ class SceneContainerTransitions : SceneContainerTransitionsBuilder {
         animateQsTilesViewModel: AnimateQsTilesViewModel,
         toBouncerTransitionViewModel: ToBouncerTransitionViewModel,
         resources: Resources,
+        isFullWidthShade: Boolean,
     ): SceneTransitions {
         return transitions {
             interruptionHandler = DefaultInterruptionHandler
@@ -452,7 +454,12 @@ class SceneContainerTransitions : SceneContainerTransitionsBuilder {
             // Overlay transitions
 
             from(Overlays.NotificationsShade, to = Overlays.QuickSettingsShade) {
-                betweenShadePanelsTransition()
+                val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                betweenShadePanelsTransition(
+                    exitEdge = if (rtl) Edge.Right else Edge.Left,
+                    enterEdge = if (rtl) Edge.Left else Edge.Right,
+                    isFullWidthShade = isFullWidthShade,
+                )
             }
 
             // Each physical direction has an explicit transition from either panel. Reversing
@@ -476,10 +483,22 @@ class SceneContainerTransitions : SceneContainerTransitionsBuilder {
                         OverlayPanel.Elements.QuickSettingsSlidingContent
                     }
                 from(source, to = target, key = TransitionKeys.ShadeSwipeLeft) {
-                    betweenShadePanelsTransition(fromPanel, toPanel, Edge.Left, Edge.Right)
+                    betweenShadePanelsTransition(
+                        fromPanel = fromPanel,
+                        toPanel = toPanel,
+                        exitEdge = Edge.Left,
+                        enterEdge = Edge.Right,
+                        isFullWidthShade = isFullWidthShade,
+                    )
                 }
                 from(source, to = target, key = TransitionKeys.ShadeSwipeRight) {
-                    betweenShadePanelsTransition(fromPanel, toPanel, Edge.Right, Edge.Left)
+                    betweenShadePanelsTransition(
+                        fromPanel = fromPanel,
+                        toPanel = toPanel,
+                        exitEdge = Edge.Right,
+                        enterEdge = Edge.Left,
+                        isFullWidthShade = isFullWidthShade,
+                    )
                 }
             }
 

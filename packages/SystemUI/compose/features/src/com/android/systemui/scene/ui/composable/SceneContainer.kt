@@ -181,6 +181,8 @@ private fun InternalSceneContainer(
             animateQsTilesViewModel,
             resources,
             viewModel.toBouncerTransitionViewModel,
+            LocalLayoutDirection.current,
+            isFullWidthShade,
         ) {
             transitionsBuilder.build(
                 shadeExpansionMotion,
@@ -188,6 +190,7 @@ private fun InternalSceneContainer(
                 animateQsTilesViewModel,
                 viewModel.toBouncerTransitionViewModel,
                 resources,
+                isFullWidthShade,
             )
         }
 

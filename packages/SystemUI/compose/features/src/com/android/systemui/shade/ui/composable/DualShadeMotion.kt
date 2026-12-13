@@ -39,6 +39,8 @@ import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.systemui.Prefs
 import com.android.systemui.scene.session.ui.composable.SaveableSession
 import com.android.systemui.scene.shared.model.Overlays
+import com.android.systemui.scene.ui.composable.ShadeDimens
+import com.android.systemui.statusbar.NotificationShelf
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout
 import kotlin.math.abs
 import kotlin.math.exp
@@ -177,7 +179,9 @@ class DualShadeMotionState(private val overlay: OverlayKey, initial: Float) {
             }
             .collectLatest { signal ->
                 val transition = signal.transition
-                if (signal.unrelatedTransition) {
+                // The lockscreen reuses the same notification rows after the shade closes.
+                val resetRows = notifications && transition == null && !signal.visible
+                if (signal.unrelatedTransition || resetRows) {
                     snap(1f)
                     previousNanos = 0L
                     return@collectLatest
@@ -310,7 +314,8 @@ fun Modifier.dualShadeControlGesture(): Modifier {
 @Composable
 fun DualShadeNotificationRows(stack: NotificationStackScrollLayout?) {
     val motion = LocalDualShadeMotion.current
-    DisposableEffect(stack, motion) {
+    val fullWidth = ShadeDimens.IsFullWidth
+    DisposableEffect(stack, motion, fullWidth) {
         if (stack != null && motion != null) {
             val density = stack.resources.displayMetrics.density
             val matrix = Matrix()
@@ -320,7 +325,7 @@ fun DualShadeNotificationRows(stack: NotificationStackScrollLayout?) {
                 if (transformed.remove(child)) child.setAnimationMatrix(null)
             }
             stack.setDualShadeRowTransform { child, rank ->
-                if (rank < 0) {
+                if (rank < 0 || child is NotificationShelf) {
                     reset(child)
                     rows.remove(child)?.let { motion.remove(child) }
                     return@setDualShadeRowTransform
@@ -334,9 +339,13 @@ fun DualShadeNotificationRows(stack: NotificationStackScrollLayout?) {
                     child.animation == null &&
                         (child in transformed || child.animationMatrix == null)
                 ) {
-                    val scale = 0.92f + 0.08f * part.progress
+                    val scale = 1f - hidden * (if (fullWidth) 0.08f else 0.04f)
                     matrix.setScale(scale, scale, child.width / 2f, child.height / 2f)
-                    matrix.postTranslate(-hidden * 44f * density, hidden * 12f * density)
+                    if (fullWidth) {
+                        matrix.postTranslate(-hidden * 44f * density, hidden * 12f * density)
+                    } else {
+                        matrix.postTranslate(0f, hidden * 10f * density)
+                    }
                     child.setAnimationMatrix(matrix)
                     transformed.add(child)
                 }
