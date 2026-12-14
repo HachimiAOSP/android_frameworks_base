@@ -37,7 +37,6 @@ interface SceneContainerTransitionsBuilder {
         animateQsTilesViewModel: AnimateQsTilesViewModel,
         toBouncerTransitionViewModel: ToBouncerTransitionViewModel,
         resources: Resources,
-        isFullWidthShade: Boolean = true,
     ): SceneTransitions
 }
 
@@ -54,6 +53,5 @@ class ConstantSceneContainerTransitionsBuilder(
         animateQsTilesViewModel: AnimateQsTilesViewModel,
         toBouncerTransitionViewModel: ToBouncerTransitionViewModel,
         resources: Resources,
-        isFullWidthShade: Boolean,
     ): SceneTransitions = transitions
 }
