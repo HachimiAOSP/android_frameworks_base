@@ -19,15 +19,20 @@ package com.android.wm.shell.windowdecor.common
 import android.animation.ValueAnimator
 import android.annotation.DimenRes
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.util.AttributeSet
 import android.view.View
 import androidx.annotation.ColorInt
 import androidx.core.animation.doOnEnd
 import androidx.core.animation.doOnStart
 import com.android.wm.shell.R
+import com.android.wm.shell.common.split.SplitScreenUtils
+import com.android.wm.shell.windowdecor.TabletHandleMenuMotion
 import com.android.wm.shell.windowdecor.extension.getDimensionPixelSize
+import kotlin.math.min
 
 /**
  * [View] for the handle at the top of fullscreen apps. Has custom hover and press handling to grow
@@ -69,6 +74,21 @@ class DrawingHandle(context: Context?, attrs: AttributeSet?) :
             color = 0
         }
 
+    private val dotsPath = Path()
+    private val displayResources =
+        context?.display?.let { context.createDisplayContext(it).resources } ?: resources
+
+    // Use the display configuration so narrow splits on tablets keep the three-dot handle.
+    internal val usesTabletMenuMotion: Boolean
+        get() = SplitScreenUtils.isLargeScreen(displayResources)
+
+    internal var tabletMenuAnimationOwner: TabletHandleMenuMotion? = null
+    internal var tabletJoinProgress = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidate()
+        }
+
     /**
      * The finalized handle color. Note that this value should not set while color is still
      * animating.
@@ -78,25 +98,94 @@ class DrawingHandle(context: Context?, attrs: AttributeSet?) :
 
     private var currentHandleHeight = handleHeight
     private var currentHandleWidth = handleWidth
+    private var tabletMorphingToMenu = false
     private var padding = 0
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val handleLeft = (width - currentHandleWidth) / 2 + padding
-        val handleRight = handleLeft + currentHandleWidth - 2 * padding
-        val handleCenterY = height.toFloat() / 2
-        val handleTop = (handleCenterY - currentHandleHeight / 2).toInt().toFloat()
-        val handleBottom = handleTop + currentHandleHeight
-        val cornerRadius = currentHandleHeight / 2
-        canvas.drawRoundRect(
-            handleLeft,
-            handleTop,
-            handleRight,
-            handleBottom,
-            cornerRadius,
-            cornerRadius,
-            handlePaint,
+        if (!usesTabletMenuMotion) {
+            val handleLeft = (width - currentHandleWidth) / 2 + padding
+            val handleRight = handleLeft + currentHandleWidth - 2 * padding
+            val handleCenterY = height.toFloat() / 2
+            val handleTop = (handleCenterY - currentHandleHeight / 2).toInt().toFloat()
+            val handleBottom = handleTop + currentHandleHeight
+            val cornerRadius = currentHandleHeight / 2
+            canvas.drawRoundRect(
+                handleLeft,
+                handleTop,
+                handleRight,
+                handleBottom,
+                cornerRadius,
+                cornerRadius,
+                handlePaint,
+            )
+            return
+        }
+        if (tabletMorphingToMenu) {
+            val handleLeft = (width - currentHandleWidth) / 2
+            val handleRight = handleLeft + currentHandleWidth
+            val handleCenterY = height.toFloat() / 2
+            val handleTop = handleCenterY - currentHandleHeight / 2
+            val handleBottom = handleTop + currentHandleHeight
+            val cornerRadius = currentHandleHeight / 2
+            canvas.drawRoundRect(
+                handleLeft,
+                handleTop,
+                handleRight,
+                handleBottom,
+                cornerRadius,
+                cornerRadius,
+                handlePaint,
+            )
+            return
+        }
+        val density = resources.displayMetrics.density
+        val dot = TabletHandleMenuMotion.DOT_SIZE * density
+        val line = TabletHandleMenuMotion.LINE_WIDTH * density
+        val lineHeight = TabletHandleMenuMotion.LINE_HEIGHT * density
+        val drawHeight = dot + (lineHeight - dot) * tabletJoinProgress
+        val startSpan = TabletHandleMenuMotion.DOT_SPACING * density
+        val endSpan = min(line / 2f - dot / 2f, startSpan)
+        val span = startSpan + (endSpan - startSpan) * tabletJoinProgress
+        val centerWidth = dot + (line - dot) * tabletJoinProgress
+        val radius = drawHeight / 2f
+        val cx = width / 2f
+        val top = (height - drawHeight) / 2f
+        dotsPath.rewind()
+        dotsPath.addRoundRect(
+            cx - span - dot / 2f,
+            top,
+            cx - span + dot / 2f,
+            top + drawHeight,
+            radius,
+            radius,
+            Path.Direction.CW,
         )
+        dotsPath.addRoundRect(
+            cx - centerWidth / 2f,
+            top,
+            cx + centerWidth / 2f,
+            top + drawHeight,
+            radius,
+            radius,
+            Path.Direction.CW,
+        )
+        dotsPath.addRoundRect(
+            cx + span - dot / 2f,
+            top,
+            cx + span + dot / 2f,
+            top + drawHeight,
+            radius,
+            radius,
+            Path.Direction.CW,
+        )
+        // Composite all three shapes in one fill so translucent tints do not double-blend.
+        canvas.drawPath(dotsPath, handlePaint)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        invalidate()
     }
 
     /** Sets handle width, height and color. Does not change the layout properties */
@@ -105,6 +194,47 @@ class DrawingHandle(context: Context?, attrs: AttributeSet?) :
         currentHandleWidth = width
         this.translationY = translationY
         tint(color)
+    }
+
+    /** Exits the bar-to-menu capsule state while preserving [tabletJoinProgress]. */
+    internal fun showTabletDotsMorph() {
+        val wasMorphing = tabletMorphingToMenu
+        tabletMorphingToMenu = false
+        currentHandleWidth = handleWidth
+        currentHandleHeight = handleHeight
+        translationX = 0f
+        translationY = 0f
+        if (wasMorphing && handleColor != 0) handlePaint.color = handleColor
+        if (wasMorphing) invalidate()
+    }
+
+    /** Updates the expanded tablet capsule while handing off to the menu pill. */
+    internal fun updateTabletMenuHandle(
+        width: Float,
+        height: Float,
+        translationX: Float,
+        translationY: Float,
+        @ColorInt color: Int,
+    ) {
+        tabletMorphingToMenu = true
+        currentHandleWidth = width
+        currentHandleHeight = height
+        this.translationX = translationX
+        this.translationY = translationY
+        tint(color)
+    }
+
+    /** Restores the resting tablet handle shape and color after closing the menu. */
+    internal fun resetTabletHandle() {
+        tabletMorphingToMenu = false
+        currentHandleWidth = handleWidth
+        currentHandleHeight = handleHeight
+        tabletJoinProgress = 0f
+        scaleX = 1f
+        scaleY = 1f
+        translationX = 0f
+        translationY = 0f
+        if (handleColor != 0) tint(handleColor) else invalidate()
     }
 
     /**
@@ -134,6 +264,7 @@ class DrawingHandle(context: Context?, attrs: AttributeSet?) :
     }
 
     private fun animateHandlePadding(duration: Long, endPadding: Int) {
+        if (usesTabletMenuMotion) return
         if (handleAnimator.isRunning) {
             handleAnimator.cancel()
             handleAnimator.removeAllListeners()

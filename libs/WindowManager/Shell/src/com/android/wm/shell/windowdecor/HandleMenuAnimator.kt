@@ -93,14 +93,41 @@ class HandleMenuAnimator(
     private var tabletMotion: TabletHandleMenuMotion? = null
 
     private fun tabletMotion(handleView: View): TabletHandleMenuMotion? {
-        val handle = handleView as? HandleImageButton ?: return null
-        if (!handle.usesTabletMenuMotion) return null
+        val usesTabletMotion =
+            when (handleView) {
+                is HandleImageButton -> handleView.usesTabletMenuMotion
+                is DrawingHandle -> handleView.usesTabletMenuMotion
+                else -> false
+            }
+        if (!usesTabletMotion) return null
         return tabletMotion
             ?: TabletHandleMenuMotion(
-                    handleMenu,
-                    handle,
+                    menu = handleMenu,
+                    handleView = handleView,
+                    getOwner = {
+                        when (handleView) {
+                            is HandleImageButton -> handleView.tabletMenuAnimationOwner
+                            is DrawingHandle -> handleView.tabletMenuAnimationOwner
+                            else -> null
+                        }
+                    },
+                    setOwner = { owner ->
+                        when (handleView) {
+                            is HandleImageButton -> handleView.tabletMenuAnimationOwner = owner
+                            is DrawingHandle -> handleView.tabletMenuAnimationOwner = owner
+                        }
+                    },
+                    setJoinProgress = { progress ->
+                        when (handleView) {
+                            is HandleImageButton -> handleView.tabletJoinProgress = progress
+                            is DrawingHandle -> handleView.tabletJoinProgress = progress
+                        }
+                    },
                     renderMenu = { progress, bodyProgress ->
-                        renderTabletHandleMenu(handle, progress, bodyProgress)
+                        renderTabletHandleMenu(handleView, progress, bodyProgress)
+                    },
+                    onReset = {
+                        if (handleView is DrawingHandle) handleView.resetTabletHandle()
                     },
                 )
                 .also { tabletMotion = it }
@@ -421,12 +448,30 @@ class HandleMenuAnimator(
             val handleProgress = progress / WIDTH_SWAP_FRACTION
             val heightIncrement = heightDelta * handleProgress
             val widthIncrement = (targetWidth - startingWidth) * handleProgress
-            handleView.pivotY = handleView.height / 2f
-            handleView.pivotX = handleView.width / 2f
-            handleView.scaleX = (startingWidth + widthIncrement) / startingWidth
-            handleView.scaleY = (startingHeight + heightIncrement) / startingHeight
-            handleView.translationY = heightIncrement / 2
-            handleView.translationX = appInfoPill.left * handleProgress
+            if (handleView is DrawingHandle && Flags.enableAppHandleMenuAnimation()) {
+                handleView.scaleX = 1f
+                handleView.scaleY = 1f
+                if (handleProgress > 0f) {
+                    val baseColor = handleView.handleColor.takeIf { it != 0 } ?: handleView.getTint()
+                    val color = argbEvaluator.evaluate(handleProgress, baseColor, menuColor) as Int
+                    handleView.updateTabletMenuHandle(
+                        width = startingWidth + widthIncrement,
+                        height = startingHeight + heightIncrement,
+                        translationX = appInfoPill.left * handleProgress,
+                        translationY = heightIncrement / 2,
+                        color = color,
+                    )
+                } else {
+                    handleView.showTabletDotsMorph()
+                }
+            } else {
+                handleView.pivotY = handleView.height / 2f
+                handleView.pivotX = handleView.width / 2f
+                handleView.scaleX = (startingWidth + widthIncrement) / startingWidth
+                handleView.scaleY = (startingHeight + heightIncrement) / startingHeight
+                handleView.translationY = heightIncrement / 2
+                handleView.translationX = appInfoPill.left * handleProgress
+            }
         } else {
             val menuProgress = (progress - WIDTH_SWAP_FRACTION) / (1 - WIDTH_SWAP_FRACTION)
             val currentMenuScale = swapScale + (1 - swapScale) * menuProgress

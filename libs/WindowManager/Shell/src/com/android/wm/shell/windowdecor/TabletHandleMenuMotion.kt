@@ -19,8 +19,12 @@ import kotlin.math.min
 /** Drives the tablet dots and the native bar-to-menu animation on a reversible timeline. */
 internal class TabletHandleMenuMotion(
     private val menu: View,
-    private val handle: HandleImageButton,
+    private val handleView: View,
+    private val getOwner: () -> TabletHandleMenuMotion?,
+    private val setOwner: (TabletHandleMenuMotion?) -> Unit,
+    private val setJoinProgress: (Float) -> Unit,
     private val renderMenu: (Float, Float) -> Unit,
+    private val onReset: (() -> Unit)? = null,
 ) {
     private var animation: ValueAnimator? = null
     private var request = 0
@@ -52,14 +56,14 @@ internal class TabletHandleMenuMotion(
         closing = !expand
         if (
             !expand &&
-                handle.tabletMenuAnimationOwner != null &&
-                handle.tabletMenuAnimationOwner !== this
+                getOwner() != null &&
+                getOwner() !== this
         ) {
             finishSupersededMenu()
             return
         }
         if (expand) {
-            handle.tabletMenuAnimationOwner
+            getOwner()
                 ?.takeIf { it !== this }
                 ?.let { previous ->
                     // The controller can replace the menu while its close animation is still
@@ -69,7 +73,7 @@ internal class TabletHandleMenuMotion(
                     bodyPose = previous.bodyPose
                 }
         }
-        handle.tabletMenuAnimationOwner = this
+        setOwner(this)
         if (!expand && handlePose == 0f && headerPose == 0f && bodyPose == 0f) {
             menu.alpha = 0f
             restoreHandle()
@@ -82,7 +86,7 @@ internal class TabletHandleMenuMotion(
         // Wait for native pill sizes before applying the bar-to-menu handoff.
         menu.doOnLayout {
             if (id != request) return@doOnLayout
-            if (handle.tabletMenuAnimationOwner !== this) {
+            if (getOwner() !== this) {
                 finishSupersededMenu()
                 return@doOnLayout
             }
@@ -98,7 +102,7 @@ internal class TabletHandleMenuMotion(
                     addUpdateListener { animator ->
                         // A newly opened menu owns the caption, even while an older menu is
                         // closing.
-                        if (handle.tabletMenuAnimationOwner !== this@TabletHandleMenuMotion) {
+                        if (getOwner() !== this@TabletHandleMenuMotion) {
                             finishSupersededMenu()
                             return@addUpdateListener
                         }
@@ -160,20 +164,21 @@ internal class TabletHandleMenuMotion(
     }
 
     private fun restoreHandle() {
-        if (handle.tabletMenuAnimationOwner !== this) return
-        handle.tabletMenuAnimationOwner = null
-        handle.tabletJoinProgress = 0f
-        handle.scaleX = 1f
-        handle.scaleY = 1f
-        handle.translationX = 0f
-        handle.translationY = 0f
-        handle.isVisible = true
+        if (getOwner() !== this) return
+        setOwner(null)
+        setJoinProgress(0f)
+        onReset?.invoke()
+        handleView.scaleX = 1f
+        handleView.scaleY = 1f
+        handleView.translationX = 0f
+        handleView.translationY = 0f
+        handleView.isVisible = true
     }
 
     private fun render() {
-        if (handle.tabletMenuAnimationOwner !== this || !menu.isLaidOut) return
+        if (getOwner() !== this || !menu.isLaidOut) return
         val progress = min(handlePose, headerPose).coerceIn(0f, 1f)
-        handle.tabletJoinProgress = (progress / JOIN_FRACTION).coerceIn(0f, 1f)
+        setJoinProgress((progress / JOIN_FRACTION).coerceIn(0f, 1f))
         val menuProgress = ((progress - JOIN_FRACTION) / (1 - JOIN_FRACTION)).coerceIn(0f, 1f)
         renderMenu(menuProgress, min(menuProgress, bodyPose))
     }
