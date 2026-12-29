@@ -21,13 +21,17 @@ import com.android.internal.graphics.ColorUtils
 
 object BlurPanelColors {
 
+    private const val PANEL_ALPHA = 120
+
     @JvmStatic
     fun panelWithSE0(context: Context, blurSupported: Boolean): Int {
         return if (blurSupported) {
-            ColorUtils.compositeColors(
-                SurfaceEffectColors.surfaceEffect0(context),
-                panelColor(context, true),
-            )
+            val color =
+                ColorUtils.compositeColors(
+                    SurfaceEffectColors.surfaceEffect0(context),
+                    panelColor(context, true),
+                )
+            ColorUtils.setAlphaComponent(color, PANEL_ALPHA)
         } else {
             panelColor(context, false)
         }
