@@ -28,9 +28,12 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,7 +43,9 @@ import static org.mockito.hamcrest.MockitoHamcrest.intThat;
 import android.app.ActivityManager;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.ColorSpace;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
@@ -184,6 +189,57 @@ public class ImageWallpaperTest extends SysuiTestCase {
         assertThat(spyEngine.isBitmapLoaded()).isFalse();
     }
 
+    private ImageWallpaper.CanvasEngine drawInitialWallpaper() {
+        setBitmapDimensions(LOW_BMP_WIDTH, LOW_BMP_HEIGHT);
+        ImageWallpaper.CanvasEngine engine = getSpyEngine();
+        doCallRealMethod().when(engine).drawFrameOnCanvas(any(Bitmap.class));
+        when(mMockContext.createConfigurationContext(any(Configuration.class)))
+                .thenReturn(mMockContext);
+        when(mSurface.lockHardwareCanvas()).thenReturn(mock(Canvas.class));
+        engine.onCreate(mSurfaceHolder);
+        engine.onSurfaceRedrawNeeded(mSurfaceHolder);
+        mFakeExecutor.runAllReady();
+        verify(mSurface).unlockCanvasAndPost(any(Canvas.class));
+        return engine;
+    }
+
+    @Test
+    public void ordinaryRedrawAndReapply_doNotReloadStaticWallpaper() {
+        ImageWallpaper.CanvasEngine engine = drawInitialWallpaper();
+        engine.onSurfaceRedrawNeeded(mSurfaceHolder);
+        engine.onCommand(WallpaperManager.COMMAND_REAPPLY, 0, 0, 0, null, false);
+        mFakeExecutor.runAllReady();
+        verify(mWallpaperManager).getBitmapAsUser(anyInt(), anyBoolean(), anyInt(), anyBoolean());
+        verify(mSurface).unlockCanvasAndPost(any(Canvas.class));
+    }
+
+    @Test
+    public void defaultWallpaperCommand_refreshesWithoutReportingNewEngine() {
+        ImageWallpaper.CanvasEngine engine = drawInitialWallpaper();
+        when(mWallpaperManager.getBitmapAsUser(anyInt(), anyBoolean(), anyInt(), anyBoolean()))
+                .thenReturn(mock(Bitmap.class));
+        engine.onCommand(WallpaperManager.COMMAND_REAPPLY, Configuration.UI_MODE_NIGHT_YES,
+                0, 0, null, false);
+        mFakeExecutor.runAllReady();
+        verify(mSurface, times(2)).unlockCanvasAndPost(any(Canvas.class));
+        verify(engine).reportEngineShown(false);
+        mFakeSystemClock.advanceTime(3000);
+        mFakeExecutor.runAllReady();
+        assertThat(engine.isBitmapLoaded()).isFalse();
+    }
+
+    @Test
+    public void failedDefaultRefresh_keepsCurrentWallpaper() {
+        ImageWallpaper.CanvasEngine engine = drawInitialWallpaper();
+        when(mWallpaperManager.getBitmapAsUser(anyInt(), anyBoolean(), anyInt(), anyBoolean()))
+                .thenThrow(new IllegalStateException("decode failed"));
+        engine.onCommand(WallpaperManager.COMMAND_REAPPLY, Configuration.UI_MODE_NIGHT_YES,
+                0, 0, null, false);
+        mFakeExecutor.runAllReady();
+        verify(mWallpaperManager, never()).clearWallpaper(anyInt(), anyInt());
+        verify(mSurface).unlockCanvasAndPost(any(Canvas.class));
+    }
+
     private ImageWallpaper createImageWallpaper() {
         return new ImageWallpaper(mFakeExecutor, mUserTracker, mWindowManagerProvider) {
             @Override
@@ -215,7 +271,7 @@ public class ImageWallpaperTest extends SysuiTestCase {
         ImageWallpaper.CanvasEngine engine =
                 (ImageWallpaper.CanvasEngine) imageWallpaper.onCreateEngine();
         ImageWallpaper.CanvasEngine spyEngine = spy(engine);
-        doNothing().when(spyEngine).drawFrameOnCanvas(any(Bitmap.class));
+        doReturn(true).when(spyEngine).drawFrameOnCanvas(any(Bitmap.class));
         doNothing().when(spyEngine).reportEngineShown(anyBoolean());
         doReturn(FLAG_SYSTEM | FLAG_LOCK).when(spyEngine).getWallpaperFlags();
         doAnswer(invocation -> {

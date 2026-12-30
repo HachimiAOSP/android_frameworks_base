@@ -79,6 +79,7 @@ import android.content.pm.PackageManagerInternal;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.content.pm.UserInfo;
+import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -1802,14 +1803,18 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
                         || wallpaper.cropExists()) {
                     continue;
                 }
-                // ImageWallpaper draws once per engine. Reload the resource without resetting
-                // the wallpaper ID or changing which screens share the engine.
+                // Keep the current surface visible while ImageWallpaper decodes the new resource.
                 notifyCallbacksLocked(wallpaper);
-                wallpaper.mSystemWasBoth = wallpaper.mWhich == (FLAG_SYSTEM | FLAG_LOCK);
-                if (bindWallpaperDescriptionLocked(wallpaper.getDescription(), true /* force */,
-                        false /* fromUser */, wallpaper, null /* reply */)) {
-                    wallpaper.primaryColors = null;
-                }
+                wallpaper.connection.forEachDisplayConnector(connector -> {
+                    if (connector.mEngine == null) return;
+                    try {
+                        connector.mEngine.dispatchWallpaperCommand(COMMAND_REAPPLY,
+                                nightMode ? Configuration.UI_MODE_NIGHT_YES
+                                        : Configuration.UI_MODE_NIGHT_NO, 0, 0, null);
+                    } catch (RemoteException e) {
+                        Slog.w(TAG, "Error sending apply message to wallpaper", e);
+                    }
+                });
             }
         }
     }

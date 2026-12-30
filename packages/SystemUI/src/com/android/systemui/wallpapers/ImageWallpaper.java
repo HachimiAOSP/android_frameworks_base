@@ -24,6 +24,7 @@ import android.annotation.Nullable;
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.RecordingCanvas;
@@ -31,6 +32,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.DisplayManager.DisplayListener;
+import android.os.Bundle;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Trace;
@@ -115,6 +117,7 @@ public class ImageWallpaper extends WallpaperService {
         private final ImageWallpaperColorExtractor mColorExtractor;
         private SurfaceHolder mSurfaceHolder;
         private boolean mDrawn = false;
+        private volatile int mDefaultWallpaperGeneration;
         @VisibleForTesting
         static final int MIN_SURFACE_WIDTH = 128;
         @VisibleForTesting
@@ -254,6 +257,54 @@ public class ImageWallpaper extends WallpaperService {
             drawFrame();
         }
 
+        @Override
+        public Bundle onCommand(String action, int x, int y, int z, Bundle extras,
+                boolean resultRequested) {
+            // Ordinary reapply passes zero. Only the default image receives a target night mode.
+            if (WallpaperManager.COMMAND_REAPPLY.equals(action)
+                    && (x == Configuration.UI_MODE_NIGHT_YES
+                            || x == Configuration.UI_MODE_NIGHT_NO)) {
+                final int generation = ++mDefaultWallpaperGeneration;
+                mLongExecutor.execute(() -> reloadDefaultWallpaper(x, generation));
+                return null;
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested);
+        }
+
+        private void reloadDefaultWallpaper(int nightMode, int generation) {
+            synchronized (mLock) {
+                if (!mDrawn || generation != mDefaultWallpaperGeneration) return;
+                // A failed refresh must leave the current frame and wallpaper connection intact.
+                final Bitmap bitmap;
+                try {
+                    // The wallpaper window can still have the previous configuration.
+                    Configuration override = new Configuration();
+                    override.uiMode = nightMode;
+                    WallpaperManager manager = getDisplayContext()
+                            .createConfigurationContext(override)
+                            .getSystemService(WallpaperManager.class);
+                    bitmap = manager.getBitmapAsUser(
+                            mUserTracker.getUserId(), false, getSourceFlag(), true);
+                } catch (RuntimeException | OutOfMemoryError e) {
+                    Log.w(TAG, "Unable to refresh default wallpaper", e);
+                    return;
+                }
+                if (bitmap == null || bitmap.isRecycled() || bitmap == mBitmap
+                        || bitmap.getByteCount() > RecordingCanvas.MAX_BITMAP_SIZE
+                        || generation != mDefaultWallpaperGeneration) return;
+
+                synchronized (mSurfaceLock) {
+                    if (mSurfaceHolder == null || !drawFrameOnCanvas(bitmap)) return;
+                }
+                // The previous image may still be queued for extraction. Let its users finish.
+                mBitmap = bitmap;
+                mBitmapUsages += 2;
+                recomputeColorExtractorMiniBitmap();
+                mLongExecutor.executeDelayed(
+                        this::unloadBitmapIfNotUsedSynchronized, DELAY_UNLOAD_BITMAP);
+            }
+        }
+
         private void drawFrame() {
             mLongExecutor.execute(this::drawFrameSynchronized);
         }
@@ -284,7 +335,7 @@ public class ImageWallpaper extends WallpaperService {
         }
 
         @VisibleForTesting
-        void drawFrameOnCanvas(Bitmap bitmap) {
+        boolean drawFrameOnCanvas(Bitmap bitmap) {
             Trace.beginSection("ImageWallpaper.CanvasEngine#drawFrame");
             Surface surface = mSurfaceHolder.getSurface();
             Canvas canvas = null;
@@ -305,6 +356,7 @@ public class ImageWallpaper extends WallpaperService {
                 }
             }
             Trace.endSection();
+            return canvas != null;
         }
 
         @VisibleForTesting

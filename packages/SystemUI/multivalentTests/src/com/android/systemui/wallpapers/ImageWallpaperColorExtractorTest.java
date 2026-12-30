@@ -344,6 +344,19 @@ public class ImageWallpaperColorExtractorTest extends SysuiTestCase {
         assertThat(mDeactivatedCount).isEqualTo(1);
     }
 
+    @Test
+    public void onBitmapChanged_replacesCachedColors() {
+        ImageWallpaperColorExtractor extractor = getSpyWallpaperLocalColorExtractor();
+        WallpaperColors first = mock(WallpaperColors.class);
+        WallpaperColors second = mock(WallpaperColors.class);
+        doReturn(first, second).when(extractor).getWallpaperColors(any(Bitmap.class), anyFloat());
+        extractor.onBitmapChanged(getMockBitmap(HIGH_BMP_WIDTH, HIGH_BMP_HEIGHT));
+        assertThat(extractor.onComputeColors()).isSameInstanceAs(first);
+        extractor.onBitmapChanged(getMockBitmap(HIGH_BMP_WIDTH, HIGH_BMP_HEIGHT));
+        assertThat(extractor.onComputeColors()).isSameInstanceAs(second);
+        assertThat(mColorsProcessed).isEqualTo(2);
+    }
+
     /**
      * Test that after the bitmap changes, the colors are computed only if asked via onComputeColors
      */

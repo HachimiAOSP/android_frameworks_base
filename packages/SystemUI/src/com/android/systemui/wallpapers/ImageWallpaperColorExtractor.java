@@ -176,6 +176,11 @@ public class ImageWallpaperColorExtractor {
                 Log.e(TAG, "Attempt to extract colors from an invalid bitmap");
                 return;
             }
+            if (mMiniBitmap != null) {
+                // Cached colors belong to the previous image on this engine.
+                mRecentCalculatedWallpaperColors.evictAll();
+                mRecomputeColors = true;
+            }
             mBitmapWidth = bitmap.getWidth();
             mBitmapHeight = bitmap.getHeight();
             mMiniBitmap = createMiniBitmap(bitmap);
