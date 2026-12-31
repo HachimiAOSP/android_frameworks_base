@@ -26,6 +26,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.hardware.biometrics.AuthenticationStateListener;
 import android.hardware.biometrics.BiometricsProtoEnums;
+import android.hardware.biometrics.ComponentInfoInternal;
 import android.hardware.biometrics.SensorProperties;
 import android.hardware.biometrics.IBiometricSensorReceiver;
 import android.hardware.biometrics.IBiometricService;
@@ -668,7 +669,8 @@ public class FaceService extends SystemService {
                     SenseProvider.DEVICE_ID,
                     SensorProperties.STRENGTH_WEAK,
                     1, /** maxEnrollmentsPerUser **/
-                    new ArrayList(),
+                    List.of(new ComponentInfoInternal(
+                            FaceSensorPropertiesInternal.SENSE_COMPONENT_ID, "", "", "", "")),
                     FaceSensorProperties.TYPE_RGB,
                     false, /** supportsFaceDetection **/
                     false, /** supportsSelfIllumination **/
@@ -693,7 +695,10 @@ public class FaceService extends SystemService {
         private List<ServiceProvider> getProviders(
                 FaceSensorConfigurations faceSensorConfigurations) {
             final List<ServiceProvider> providers = new ArrayList<>();
-            if (SenseUtils.canUseProvider()) {
+            if (SenseUtils.canUseProvider()
+                    && faceSensorConfigurations.getSensorNameNotForInstance("virtual") == null
+                    && !(faceSensorConfigurations.doesInstanceExist("virtual")
+                            && Utils.isFaceVirtualEnabled(getContext()))) {
                 providers.addAll(getSenseProviders());
                 return providers;
             }

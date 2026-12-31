@@ -66,6 +66,15 @@ public class FaceSensorConfigurationsTest {
     }
 
     @Test
+    public void fingerprintOnlyHidl_doesNotMaskFaceFallback() {
+        mFaceSensorConfigurations = new FaceSensorConfigurations(false);
+        mFaceSensorConfigurations.addAidlConfigs(new String[]{"virtual"});
+        mFaceSensorConfigurations.addHidlConfigs(new String[]{"0:2:15"}, mContext);
+
+        assertThat(mFaceSensorConfigurations.getSensorNameNotForInstance("virtual")).isNull();
+    }
+
+    @Test
     public void testHidlConfigStrings() {
         mFaceSensorConfigurations = new FaceSensorConfigurations(true);
         mFaceSensorConfigurations.addHidlConfigs(mHidlConfigStrings, mContext);

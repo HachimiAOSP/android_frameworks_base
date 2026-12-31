@@ -30,6 +30,14 @@ import java.util.List;
  */
 @Hide
 public class FaceSensorPropertiesInternal extends SensorPropertiesInternal {
+    /** Component identifier for the software face provider. */
+    public static final String SENSE_COMPONENT_ID = "co.aospa.sense";
+
+    /** Returns whether this sensor is provided by ParanoidSense. */
+    public boolean isSenseProvider() {
+        return componentInfo.stream().anyMatch(info -> SENSE_COMPONENT_ID.equals(info.componentId));
+    }
+
     /**
      * See {@link FaceSensorProperties.SensorType}.
      */

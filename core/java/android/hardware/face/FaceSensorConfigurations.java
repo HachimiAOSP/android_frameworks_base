@@ -101,6 +101,10 @@ public class FaceSensorConfigurations implements Parcelable {
                 hidlFaceSensorConfigs.add(hidlFaceSensorConfig);
             }
         }
+        // The shared biometric configuration may contain only fingerprint sensors.
+        if (hidlFaceSensorConfigs.isEmpty()) {
+            return;
+        }
         final String hidlHalInstanceName = "defaultHIDL";
         mSensorPropsMap.put(hidlHalInstanceName, hidlFaceSensorConfigs.toArray(
                 new SensorProps[hidlFaceSensorConfigs.size()]));
